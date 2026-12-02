@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICD — SPLIT SHED</title>
+<link rel="icon" href="assets/hal-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+  :root {
+    --navy: #1f3864; --navy-soft: #d9e1f2; --bg: #f3f5f9; --card: #ffffff;
+    --text: #1d2433; --muted: #5b6474; --line: #d5dae3; --stripe: #f7f9fc;
+    --red: #c00000; --green: #1e7b34;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Sarabun", Tahoma, sans-serif; font-size: 14px; background: var(--bg); color: var(--text); }
+  header { background: var(--navy); color: #fff; padding: 18px 16px; }
+  header .wrap { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  header .brand { background: #fff; border-radius: 6px; padding: 5px 10px; display: inline-flex; line-height: 0; flex: 0 0 auto; }
+  header .brand img { height: 30px; width: auto; display: block; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 1px; }
+  header p { margin: 0; opacity: .8; font-size: 13px; }
+  header .by { margin-left: auto; font-weight: 700; font-size: 13px; text-align: right; line-height: 1.5; align-self: center; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  main { padding: 20px 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+  .inputs { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 14px; align-items: end; }
+  @media (max-width: 820px) { .inputs { grid-template-columns: 1fr; } }
+  .inputs > div { min-width: 0; }
+  label.t { display: block; font-weight: 600; font-size: 14px; color: var(--navy); margin-bottom: 6px; }
+  label.t small { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .drop { border: 2px dashed #9aa8c3; border-radius: 8px; padding: 10px 12px; font-size: 13px; text-align: center; cursor: pointer; background: #fafbfd; transition: .15s; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .drop.over { background: var(--navy-soft); border-color: var(--navy); }
+  .drop b { color: var(--navy); }
+  button { font: inherit; font-weight: 600; font-size: 14px; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--navy); color: #fff; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.ghost { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
+  button.small { padding: 5px 10px; font-size: 13px; }
+  button.warn { background: #e08a00; }
+  .btns { display: grid; grid-template-columns: auto auto; gap: 8px; align-items: stretch; }
+  .btns .wide { grid-column: 1 / -1; }
+  select, input[type=text] { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid #c7ccd6; border-radius: 8px; width: 100%; background: #fff; }
+  select:disabled { background: #eef0f4; color: #8a92a2; }
+  .rules { font-size: 12.5px; color: var(--muted); margin: 12px 0 0; line-height: 1.6; }
+  .rules code { background: var(--navy-soft); color: var(--navy); padding: 1px 6px; border-radius: 4px; }
+  .msg { color: var(--red); font-weight: 600; margin-top: 10px; white-space: pre-line; }
+  .hint { color: #555; font-size: 14px; margin-top: 8px; text-align: right; }
+  .hint.stale { color: #b00; font-weight: 600; }
+  .info { display: flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+  .info div { padding: 6px 12px; font-size: 13px; border-right: 1px solid var(--line); }
+  .info .k { background: var(--navy-soft); color: var(--navy); font-weight: 700; }
+  .tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th { background: var(--navy); color: #fff; padding: 9px 8px; white-space: nowrap; }
+  td { padding: 6px 10px; border-top: 1px solid var(--line); white-space: nowrap; text-align: center; }
+  td.l { text-align: left; }
+  tr.empty td { background: #fff1f1; }
+  tr.empty td.rem { color: var(--red); font-weight: 700; }
+  tr.filled td { background: #f3fbf5; }
+  td select { width: auto; min-width: 140px; padding: 4px 8px; }
+  .remtools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+  .remtools .st { font-weight: 600; }
+  .remtools .st.ng { color: var(--red); } .remtools .st.ok { color: var(--green); }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
+  .checks { margin: 14px 0; padding: 10px 14px; font-size: 13px; line-height: 1.5; border-radius: 10px; border: 1px solid #f0b4b4; background: #fff5f5; }
+  .checks.pass { border-color: #b7dfc0; background: #f3fbf5; color: #1d6b35; font-weight: 600; }
+  .checks h3 { margin: 0 0 6px; font-size: 14px; color: #b00; }
+  .checks ul { margin: 0; padding-left: 18px; }
+  .preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 6px; }
+  .preview figure { margin: 0; text-align: center; }
+  .preview canvas { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: zoom-in; }
+  .preview figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .viewer { position: fixed; inset: 0; background: rgba(20, 28, 45, .94); z-index: 50; display: flex; flex-direction: column; }
+  .viewer .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; color: #fff; font-weight: 600; }
+  .viewer .bar span { flex: 1 1 200px; }
+  .viewer .page { flex: 1; overflow: auto; text-align: center; padding: 0 16px 16px; }
+  .viewer canvas { background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.4); max-width: 100%; height: auto; }
+  .hidden { display: none !important; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding-bottom: 24px; }
+  footer a { color: var(--navy); }
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="brand"><img src="assets/hal-logo.png" alt="Heung A Line"></span><h1>ICD</h1><p>แยก SHED NO. (LKB 0332 · BMT 0110 · SCT 0302) จาก CLIS · MMAN · MF · CNTRS ทั้งลำ</p><span class="by">Project by Ms. Rattana Mudlae<br>Position Import DOC.</span></div></header>
+
+<main class="wrap">
+  <section class="card">
+    <div class="inputs">
+      <div>
+        <label class="t">ไฟล์ทั้งลำ <small>clis .txt/.xml · mman .txt/.xml · MF.xls · cntrs.xls · หลายไฟล์ได้</small></label>
+        <div class="drop" id="drop"><span id="dropText">ลากไฟล์มาวาง หรือ <b>คลิกเพื่อเลือกไฟล์</b></span></div>
+        <input type="file" id="file" multiple class="hidden">
+      </div>
+      <div>
+        <label class="t" for="shed">SHED NO.</label>
+        <select id="shed">
+          <option value="0332">0332 — LKB (THLKR)</option>
+          <option value="0110">0110 — BMT (THBMT)</option>
+          <option value="0302">0302 — SCT (THSCT)</option>
+        </select>
+      </div>
+      <div>
+        <label class="t" for="gate">GATE <small>เฉพาะ LKR</small></label>
+        <select id="gate"><option value="2">(ESCO GATE 2)</option><option value="8">(TIFFA GATE 8)</option></select>
+      </div>
+      <div class="btns">
+        <button id="process" class="wide" disabled>Process</button>
+        <button id="clear" class="ghost" disabled>ลบไฟล์</button>
+      </div>
+    </div>
+    <div id="state" class="hint">ใส่ไฟล์ แล้วกด Process</div>
+    <p class="rules">
+      เก็บเฉพาะตู้ / B/L ของ SHED ที่เลือก: <b>clis_&lt;code&gt; (1).txt</b> (325) · <b>(2).txt</b> (775, แถวสุดท้าย <code>Y</code>) · <b>(1).xml</b> ·
+      <b>mman-&lt;code&gt;.txt/.xml</b> (B/L สุดท้าย <code>Y</code>, ReceivedControlNumber จาก CLIS ถ้ามี) ·
+      <b>mf-&lt;code&gt;.pdf/.xls</b> (PORT TOTAL ใหม่, ตัวแดง LKB (ESCO GATE 2) ทุกหน้า) · <b>cntrs-&lt;code&gt;.pdf/.xls</b> (ITEM เริ่ม 1, Total Summary ของ SHED, GATE สีแดงใต้ THLKR)<br>
+      <b>REMARK ต้องมีข้อความ</b> — ว่างจะขึ้นเตือน กด <b>เติม BY.. ตามกฎ</b> หรือเลือกเองทีละตู้ แล้วเติมให้ใน CLIS ทุกไฟล์ + REMARK ใน CNTRS:
+      <code>THLKR</code> สินค้าทั่วไป BY TRAIN · DG (CLASS / UN) และ REEFER BY TRUCK · <code>THBMT</code> BY BARGE · <code>THSCT</code> BY TRUCK<br>
+      ตรวจว่า <b>ทุกไฟล์ตรงกัน</b>: ตู้ (CLIS / MMAN / MF / CNTRS) · B/L (MMAN / MF) · น้ำหนัก (CLIS / CNTRS) · REMARK (CLIS / CNTRS) ·
+      ไฟล์ .xls จากเว็บมีค่าครบตามตำแหน่งเดิม แต่ไม่มีเส้น / สี (ต้องการแบบเหมือนระบบทุกจุด ใช้ skill <code>split-shed</code>)<br>
+      ไฟล์ถูกประมวลผลในเบราว์เซอร์ของคุณเท่านั้น ไม่มีการอัปโหลดไปที่ใด
+    </p>
+    <div class="msg" id="msg"></div>
+  </section>
+
+  <section class="card hidden" id="result">
+    <div class="info" id="info"></div>
+    <div class="remtools">
+      <span class="st" id="remState"></span>
+      <button id="fill" class="warn small">เติม BY.. ตามกฎ</button>
+      <button id="unfill" class="ghost small">ล้างที่เติม</button>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr><th>#</th><th>CONTAINER</th><th>B/L</th><th>SIZE</th><th>DG</th><th>REEFER</th><th>REMARK ใน CLIS</th><th>ตามกฎ</th><th>REMARK ที่ใช้</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <div class="checks" id="checks"></div>
+    <div class="toolbar">
+      <button id="download">ดาวน์โหลดทั้งหมด</button>
+      <span id="dlFiles" style="display:contents"></span>
+      <span id="dlMsg" class="hint"></span>
+    </div>
+    <div class="preview" id="preview"></div>
+  </section>
+  <div class="viewer hidden" id="viewer">
+    <div class="bar"><span id="vTitle"></span>
+      <button id="vPrev" class="ghost">‹ ก่อนหน้า</button><button id="vNext" class="ghost">ถัดไป ›</button><button id="vClose">ปิด ✕</button></div>
+    <div class="page" id="vPage"></div>
+  </div>
+</main>
+<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-02a</footer>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+// same rules as scripts/split_shed.py
+const SHEDS = { "0332": { code: "lkb", deliv: "THLKR" }, "0110": { code: "bmt", deliv: "THBMT", note: "LAEM CHABANG / BMT" },
+                "0302": { code: "sct", deliv: "THSCT", note: "LAEM CHABANG / SCT" } };
+const GATES = { "2": "(ESCO GATE 2)", "8": "(TIFFA GATE 8)" };
+const REM775 = [262, 35], REM325 = [275, 21];                 // REMARK field (start, width)
+const BYS = ["BY TRAIN", "BY TRUCK", "BY BARGE"];
+const RE_BY = /\s*BY (TRAIN|TRUCK|BARGE)\s*$/;
+const remarkRule = (deliv, dg, reefer) => deliv === "THLKR" ? (dg || reefer ? "BY TRUCK" : "BY TRAIN")
+  : ({ THBMT: "BY BARGE", THSCT: "BY TRUCK" })[deliv] || "";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = t => parseFloat(String(t).replace(/,/g, "")) || 0;
+const f3 = n => n.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const f0 = n => n.toLocaleString("en-US");
+// text files: one char per byte (latin-1) so every byte goes back out unchanged
+const lat = b => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return s; };
+const unlat = s => { const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; return b; };
+const utf8 = b => new TextDecoder("utf-8").decode(b), unutf8 = s => new TextEncoder().encode(s);
+const now = () => new Date(), z = n => String(n).padStart(2, "0");
+const stampTxt = d => `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
+const stampTh = d => `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear() + 543} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
+const splitLines = s => { const eol = s.includes("\r\n") ? "\r\n" : "\n", L = s.split(eol); if (L.at(-1) === "") L.pop(); return { L, eol }; };
+
+let files = [], job = null, outs = [];
+
+// ---------- what a file is (from its content) ----------
+function kindOf(name, bytes) {
+  if (/\.txt$/i.test(name)) {
+    const { L } = splitLines(lat(bytes.subarray(0, 20000)));
+    if (L[0]?.startsWith("PSKV") && L[0].length < 200) {
+      if (L[1]?.length === 775) return "clis775";
+      if (/^\S+\s+[A-Z]{5}TH[A-Z]{3}[A-Z]{5}\d{4}/.test((L[1] || "").slice(0, 60))) return "mmanTxt";
+    } else if (L[0]?.length === 325) return "clis325";
+  } else if (/\.xml$/i.test(name)) {
+    const h = utf8(bytes.subarray(0, 600));
+    if (h.includes("CustomsContainerList")) return "clisXml";
+    if (h.includes("CustomsMasterSeaCargoManifest")) return "mmanXml";
+  } else if (/\.xlsx?$/i.test(name)) {
+    try {
+      const { cell, rg } = sheetCells(bytes);
+      let t = ""; for (let r = 0; r <= Math.min(8, rg.e.r); r++) for (let c = 0; c <= rg.e.c; c++) t += " " + cell(r, c);
+      if (t.includes("CARGO MANIFEST")) return "mf";
+      if (t.includes("CONTAINER LIST FOR FEEDER")) return "cntrs";
+    } catch {}
+  }
+  return "";
+}
+const LABEL = { clis775: "CLIS 775", clis325: "CLIS 325", clisXml: "CLIS xml", mmanTxt: "MMAN txt", mmanXml: "MMAN xml", mf: "MF", cntrs: "CNTRS" };
+const byKind = k => files.find(f => f.kind === k);
+
+function sheetCells(bytes) {
+  const wb = XLSX.read(bytes, { type: "array", cellStyles: true });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rg = XLSX.utils.decode_range(ws["!ref"]);
+  const raw = (r, c) => ws[XLSX.utils.encode_cell({ r, c })];
+  const cell = (r, c) => { const x = raw(r, c); return x ? String(x.v ?? "").trim() : ""; };
+  // row height (points) of the system form by the kind of row (SheetJS does not read .xls row heights);
+  // pages are filled by height like the system print
+  const h = r => {
+    const c = k => cell(r, k), any = () => { for (let k = 0; k <= rg.e.c; k++) if (cell(r, k)) return true; return false; };
+    if (c(10) === "CARGO MANIFEST") return 28.8;
+    if (c(14).startsWith("HEUNG A LINE") && c(27) === "Page") return 26.4;
+    if (c(0).startsWith("PortOfDischarge")) return 19.8;
+    if (c(29).startsWith("PortOfDischarge")) return 17.4;
+    if (/^(VESSEL & VOYAGE|PORT OF LOADING)$/.test(c(0)) || /^(PORT TOTAL|GRAND TOTAL)/.test(c(1))) return 18;
+    if (c(0) === "3) NOTIFY PARTY") return 15.6;
+    if (c(14).startsWith("TEL.") || c(0) === "CONTAINER LIST FOR FEEDER") return 19.8;
+    if (c(1) === "CONTAINER NO." || c(0) === "SHED NUMBER:" || c(3).startsWith("Total Container") || c(1) === "Total Summary") return 18;
+    if (c(22).startsWith("HEUNG A LINE")) return 20.4;
+    if (c(22) === "As Agents") return 17.4;
+    return any() && !c(9) ? 17.4 : 13.2;        // MF text row 17.4 · CNTRS container rows (CONSIGNEE in col J) / blank 13.2
+  };
+  return { ws, rg, raw, cell, h };
+}
+
+// ---------- CLIS ----------
+function readClis(shed) {
+  const out = {}, def = () => ({ remark: "", dg: false, reefer: false, gw: null });
+  const x = byKind("clisXml");
+  if (x) for (const g of utf8(x.bytes).match(/<GoodsShipment>[\s\S]*?<\/GoodsShipment>/g) || []) {
+    if (!g.includes(`<ShedNumberReleasePort>${shed}<`)) continue;
+    const no = g.match(/<Number>(.*?)</)[1], rem = g.match(/<Remark>(.*?)<\/Remark>/), size = g.match(/<SizeAndTypeCode>(.*?)</);
+    const gw = g.match(/<Weight>([\d.]+)</);
+    out[no] = { remark: rem ? rem[1].trim() : "", dg: g.includes("<UNDGNumber>"), reefer: size?.[1][2] === "R" || g.includes("<ReeferTemperature>"),
+                gw: gw ? +gw[1] : null, undg: (g.match(/<UNDGNumber>(.*?)</) || [])[1], imo: (g.match(/<IMOClass>(.*?)</) || [])[1], size: size?.[1] };
+  }
+  const t = byKind("clis775");
+  if (t) for (const l of splitLines(lat(t.bytes)).L.slice(1)) {
+    if (l.slice(60, 64) !== shed) continue;
+    const d = out[l.slice(0, 11)] ||= def();
+    d.remark ||= l.slice(REM775[0], REM775[0] + REM775[1]).trim();
+    d.dg ||= !!l.slice(200, 205).trim(); d.reefer ||= l[135] === "R"; d.size ||= l.slice(133, 137);
+  }
+  const u = byKind("clis325");
+  if (u) for (const l of splitLines(lat(u.bytes)).L) {
+    if (l.slice(298, 302) !== shed) continue;
+    const d = out[l.slice(39, 50)] ||= def();
+    d.remark ||= l.slice(REM325[0], REM325[0] + REM325[1]).trim();
+  }
+  return out;
+}
+const put = (l, st, w, t) => l.slice(0, st) + t.slice(0, w).padEnd(w) + l.slice(st + w);
+
+function splitTxt(item, shed, wide, remarks, stamp) {
+  const { L, eol } = splitLines(lat(item.bytes));
+  const head = wide ? L.slice(0, 1) : [], body = wide ? L.slice(1) : L, pos = wide ? 60 : 298;
+  let keep = body.filter(l => l.slice(pos, pos + 4) === shed);
+  if (!keep.length) return null;
+  keep = keep.map(l => { const no = wide ? l.slice(0, 11) : l.slice(39, 50), [st, w] = wide ? REM775 : REM325;
+    return remarks[no] ? put(l, st, w, remarks[no]) : l; });
+  if (wide) { keep = keep.map(l => l.slice(0, -1) + "N"); keep[keep.length - 1] = keep.at(-1).slice(0, -1) + "Y"; }
+  else keep = keep.map(l => l.slice(0, -15) + stamp + "0");
+  return { bytes: unlat(head.concat(keep).join(eol) + eol), n: keep.length };
+}
+function splitClisXml(item, shed, remarks) {
+  const a = utf8(item.bytes), gs = a.match(/<GoodsShipment>[\s\S]*?<\/GoodsShipment>/g) || [];
+  let keep = gs.filter(g => g.includes(`<ShedNumberReleasePort>${shed}<`));
+  if (!keep.length) return null;
+  keep = keep.map(g => {
+    const no = g.match(/<Number>(.*?)</)[1], r = remarks[no];
+    if (r) g = g.includes("<Remark>") ? g.replace(/<Remark>.*?<\/Remark>/, `<Remark>${r}</Remark>`)
+                                       : g.replace("</TotalGrossWeightInfo>", `</TotalGrossWeightInfo><Remark>${r}</Remark>`);
+    return g.replace("<LastEntry>Y</LastEntry>", "<LastEntry>N</LastEntry>");
+  });
+  keep[keep.length - 1] = keep.at(-1).replace("<LastEntry>N</LastEntry>", "<LastEntry>Y</LastEntry>");
+  const i = a.indexOf("<GoodsShipment>"), j = a.lastIndexOf("</GoodsShipment>") + 16;
+  return { bytes: unutf8(a.slice(0, i) + keep.join("") + a.slice(j)), n: keep.length };
+}
+
+// ---------- MMAN ----------
+function clisRecv() {
+  const x = byKind("clisXml"); let m;
+  if (x && (m = utf8(x.bytes.subarray(0, 2000)).match(/<ReceivedControlNumber>(\d{17})</))) return m[1];
+  const t = byKind("clis775");
+  if (t) { const h = splitLines(lat(t.bytes.subarray(0, 300))).L[0]; if (/^\d{17}$/.test(h.slice(13, 30))) return h.slice(13, 30); }
+  return "";
+}
+function mmanBlocks(item) {
+  const { L, eol } = splitLines(lat(item.bytes)), blocks = [];
+  for (const l of L.slice(1)) { if (l.length > 100) blocks.push([l]); else if (blocks.length) blocks.at(-1).push(l); }
+  return { head: L[0], blocks, eol };
+}
+function splitMmanTxt(item, shed, recv) {
+  let { head, blocks, eol } = mmanBlocks(item);
+  const keep = blocks.filter(b => b[0].slice(50, 54) === shed).map(b => [...b]);
+  if (!keep.length) return null;
+  if (recv) head = head.slice(0, 13) + recv + head.slice(30);
+  keep.forEach(b => b[0] = b[0].slice(0, -1) + "N"); keep.at(-1)[0] = keep.at(-1)[0].slice(0, -1) + "Y";
+  return { bytes: unlat([head, ...keep.flat()].join(eol) + eol), bl: keep.map(b => b[0].slice(0, 20).trim()),
+           cntrs: keep.flatMap(b => b.slice(1).map(l => l.slice(0, 11))) };
+}
+function splitMmanXml(item, shed, recv) {
+  let a = utf8(item.bytes);
+  if (recv) a = a.replace(/<ReceivedControlNumber>.*?<\/ReceivedControlNumber>/, `<ReceivedControlNumber>${recv}</ReceivedControlNumber>`);
+  const gs = a.match(/<GoodsShipment>[\s\S]*?<\/GoodsShipment>/g) || [];
+  const flag = (g, yn) => { let k = g.indexOf("<ContainerDetail>"); if (k < 0) k = g.length;
+    const i = g.lastIndexOf("<LastEntry>", k); return i < 0 ? g : g.slice(0, i) + `<LastEntry>${yn}</LastEntry>` + g.slice(i + 24); };
+  let keep = gs.filter(g => g.includes(`<ShedNumberReleasePort>${shed}<`)).map(g => flag(g, "N"));
+  if (!keep.length) return null;
+  keep[keep.length - 1] = flag(keep.at(-1), "Y");
+  const i = a.indexOf("<GoodsShipment>"), j = a.lastIndexOf("</GoodsShipment>") + 16;
+  return { bytes: unutf8(a.slice(0, i) + keep.join("") + a.slice(j)), n: keep.length };
+}
+
+// ---------- MF ----------
+function readMf(bytes, shed) {
+  const S = sheetCells(bytes), { rg, cell } = S, nr = rg.e.r + 1, A = r => cell(r, 0);
+  const footers = [], headers = [], hdr = new Set();
+  for (let r = 0; r < nr; r++) { if (A(r).startsWith("PortOfDischarge")) footers.push(r); if (A(r).startsWith("VESSEL & VOYAGE")) headers.push(r); }
+  for (const h of headers) for (let r = h; r < nr; r++) { hdr.add(r); if (A(r).startsWith("3) NOTIFY PARTY")) break; }
+  let portTotal = -1, grand = -1;
+  for (let r = 0; r < nr; r++) { if (portTotal < 0 && cell(r, 1).startsWith("PORT TOTAL")) portTotal = r; if (cell(r, 1).startsWith("GRAND TOTAL")) grand = r; }
+  const starts = [];
+  for (let r = headers[0]; r < portTotal; r++)
+    if (A(r) && !hdr.has(r) && !/^(S :|C :|N :|PortOfDischarge)/.test(A(r)) && A(r + 1).startsWith("S :")) starts.push(r);
+  const NOTE = /^[1-4]\)\s*(SHED NO|.*\(\w\w\)$|CARGO MOVEMENT|TAX ID)/;
+  const blocks = starts.map((st, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1] : portTotal, rows = []; let sh = "";
+    for (let r = st; r < end; r++) {
+      if (hdr.has(r) || A(r).startsWith("PortOfDischarge")) continue;
+      const p = cell(r, 15), m = p.match(/1\)\s*SHED NO\.?\s*(\d+)/);
+      if (m) sh = m[1].padStart(4, "0");
+      const clear = NOTE.test(p);
+      let any = false; for (let c = 0; c <= rg.e.c; c++) if (c !== 15 || !clear) if (cell(r, c)) any = true;
+      if (any) rows.push({ r, clear });
+    }
+    return { bl: A(st), rows, shed: sh };
+  });
+  const keep = blocks.filter(b => b.shed === shed);
+  let pk = 0, gw = 0, mtq = 0;
+  for (const b of keep) {
+    const r0 = b.rows[0].r, r1 = b.rows[1]?.r;
+    pk += num(cell(r0, 10).split(" ")[0]); gw += num(cell(r0, 16).split(" ")[0]); if (r1 != null) mtq += num(cell(r1, 16).split(" ")[0]);
+  }
+  const cntrs = keep.flatMap(b => b.rows.flatMap(({ r }) => cell(r, 5).match(/\b[A-Z]{4}\d{7}\b/g) || []));
+  return { S, footers, headers, portTotal, grand, keep, cntrs, pk, gw: Math.round(gw * 1000) / 1000, mtq: Math.round(mtq * 1000) / 1000,
+           vessel: cell(headers[0], 2), pol: cell(headers[0] + 1, 2), pod: cell(headers[0] + 1, 8),
+           podc: (A(footers[0]).match(/PortOfDischarge:\s*(\S+)/) || [])[1] || "THLCH", foot: A(footers[0]) };
+}
+const footerText = (old, deliv, date) => {
+  const m = old.match(/^(PortOfDischarge:\s*\S+)\s.*?(RecvControlNo:.*?)Print Date\s*:.*$/);
+  return m ? `${m[1]} PlaceDelivery: ${deliv} ${m[2]}Print Date  : ${date}` : old;
+};
+
+// a sheet built row by row from the source rows (values only), page by page like the system print
+function sheetBuilder(S) {
+  const aoa = [], hs = [], breaks = []; let ph = 0;
+  const ncol = S.rg.e.c + 1;
+  const val = (r, c) => { const x = S.raw(r, c); return x ? x.v : null; };
+  return {
+    aoa, hs, breaks, get ph() { return ph; },
+    copy(r, edit) { const row = Array.from({ length: ncol }, (_, c) => val(r, c)); if (edit) edit(row); aoa.push(row); hs.push(S.h(r)); ph += S.h(r); return aoa.length - 1; },
+    blank(h = 13.2) { aoa.push([]); hs.push(h); ph += h; },
+    page() { if (aoa.length) breaks.push(aoa.length); ph = 0; },
+    sheet() {
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws["!rows"] = hs.map(h => ({ hpt: h })); if (S.ws["!cols"]) ws["!cols"] = S.ws["!cols"];
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+      return new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xls" }));
+    },
+  };
+}
+
+function mfXls(M, deliv, note, date) {
+  const LIMIT = 605, S = M.S, B = sheetBuilder(S), FOOT = S.h(M.footers[0]);
+  let pages = 0;
+  const T = [`${f3(M.mtq)} MTQ`, `${f3(M.gw)} KGM`, `${f0(M.pk)} PACKAGES`];
+  const header = () => {
+    B.page(); pages++;
+    const [a, b] = pages === 1 ? [0, M.headers[0] + 4] : [M.headers[1] - 1, M.headers[1] + 4];
+    for (let r = a; r <= b; r++) B.copy(r, row => { if (S.cell(r, 0) === "VESSEL & VOYAGE") row[8] = note + " "; });
+  };
+  const footer = () => {
+    while (B.ph + 13.2 + FOOT <= LIMIT) B.blank();
+    B.copy(M.footers[0], row => { row[0] = footerText(M.foot, deliv, date); row[22] = pages; });
+  };
+  header(); let first = true;
+  for (const b of M.keep) {
+    const hb = b.rows.reduce((s, x) => s + S.h(x.r), 0);
+    if (!first && B.ph + hb + FOOT > LIMIT) { footer(); header(); }
+    for (const { r, clear } of b.rows) {
+      if (B.ph + S.h(r) + FOOT > LIMIT) { footer(); header(); }
+      B.copy(r, row => { if (clear) row[15] = null; });
+    }
+    first = false;
+  }
+  const pt = M.portTotal;
+  if (B.ph + [pt - 1, pt, pt + 1, pt + 2].reduce((s, r) => s + S.h(r), 0) + FOOT > LIMIT) { footer(); header(); }
+  B.copy(pt - 1); [0, 1, 2].forEach(k => B.copy(pt + k, row => row[7] = T[k]));
+  footer();
+  const last0 = Math.max(...M.footers.filter(f => f < M.grand)) + 1, last1 = Math.max(...M.footers);
+  B.page(); pages++;
+  for (let r = last0; r <= last1; r++) B.copy(r, row => {
+    if (S.cell(r, 0) === "VESSEL & VOYAGE") row[8] = note + " ";
+    if (r >= M.grand && r <= M.grand + 2) row[7] = T[r - M.grand];
+    if (r === last1) { row[0] = footerText(M.foot, deliv, date); row[22] = pages; }
+  });
+  return B.sheet();
+}
+
+// ---------- PDF helpers ----------
+const RED = PDFLib.rgb(1, .08, .1);
+const pdfText = s => String(s).replace(/\t/g, " ").replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
+async function stdFonts(doc) {
+  const F = PDFLib.StandardFonts;
+  return { a: await doc.embedFont(F.Helvetica), ab: await doc.embedFont(F.HelveticaBold), t: await doc.embedFont(F.TimesRoman) };
+}
+function pen(page, F) {
+  const H = page.getHeight(), black = PDFLib.rgb(0, 0, 0);
+  return {
+    t(x, y, s, f = "a", size = 8, { right = false, center = false, color = black } = {}) {
+      s = pdfText(s); const w = F[f].widthOfTextAtSize(s, size);
+      page.drawText(s, { x: right ? x - w : center ? x - w / 2 : x, y: H - y, size, font: F[f], color });
+    },
+    line(x0, y0, x1, y1, dash) { page.drawLine({ start: { x: x0, y: H - y0 }, end: { x: x1, y: H - y1 }, thickness: .5, ...(dash ? { dashArray: dash } : {}) }); },
+    rect(x0, y0, x1, y1, grey) { page.drawRectangle({ x: x0, y: H - y1, width: x1 - x0, height: y1 - y0,
+      ...(grey != null ? { color: PDFLib.rgb(grey, grey, grey) } : { borderWidth: .5, borderColor: black }) }); },
+    image(ref, x, y, w, h) { page.drawImage(ref, { x, y: H - y - h, width: w, height: h }); },
+  };
+}
+async function thaiImage(doc, s, size) {
+  const k = 4, font = `${size * k}px Tahoma, "Leelawadee UI", sans-serif`;
+  const cv = document.createElement("canvas"), ctx = cv.getContext("2d");
+  ctx.font = font; cv.width = Math.ceil(ctx.measureText(s).width) + 4; cv.height = Math.ceil(size * k * 1.5);
+  ctx.font = font; ctx.fillStyle = "#000"; ctx.fillText(s, 0, size * k * 1.1);
+  const img = await doc.embedPng(await (await fetch(cv.toDataURL("image/png"))).arrayBuffer());
+  return { img, w: cv.width / k, h: cv.height / k, base: size * 1.1 };
+}
+
+// MF pdf: the CARGO MANIFEST print of the B/L of the shed, red note on every page, PORT TOTAL, GRAND TOTAL page
+async function mfPdf(M, deliv, note, date) {
+  const doc = await PDFLib.PDFDocument.create(), F = await stdFonts(doc), { cell } = M.S;
+  const DASH = [1.5, .5, .5, .5], PITCH = 16.2, GAP = 18.4, BOTTOM = 552;
+  let n = 0, p;
+  const newPage = () => {
+    p = pen(doc.addPage([841, 595]), F); n++;
+    let d = 0;
+    if (n === 1) { p.rect(348.7, 18.0, 518.8, 46.3); p.t(433.7, 36.6, "CARGO MANIFEST", "ab", 13, { center: true }); } else d = -28.5;
+    p.t(339.0, 66.2 + d, note, "a", 10, { color: RED });
+    for (const [x, y, s, f] of [[34.5, 66.2, "VESSEL & VOYAGE", "ab"], [123.2, 66.2, M.vessel, "a"], [440.8, 66.2, "NATIONALITY  OF SHIP", "ab"],
+        [631.3, 67.8, "ARRIVAL DATE", "ab"], [727.9, 67.8, "01/01/1900", "a"], [34.5, 81.9, "PORT OF LOADING", "ab"], [123.2, 81.9, M.pol, "a"],
+        [239.2, 81.9, "PORT OF DISCHARGE", "ab"], [339.0, 81.9, M.pod, "a"], [442.4, 81.9, "NEXT PORT OF CALL", "ab"], [631.3, 81.9, "NAME OF MASTER", "ab"]])
+      p.t(x, y + d, s, f);
+    const top = 89.7 + d, bot = 132.2 + d;
+    for (const y of [top, bot]) p.line(33.0, y, 815.7, y);
+    for (const x of [33.0, 215.7, 382.6, 448.8, 595.2, 708.6, 815.7]) p.line(x, top, x, bot);
+    p.line(708.6, top + 15.8, 815.7, top + 15.8); p.line(759.0, top + 15.8, 759.0, bot);
+    p.t(39.2, 101.4 + d, "BILL OF LANDING NO.");
+    for (const [y, s] of [[109.4, "1) SHIPPER"], [117.2, "2) CONSIGNEE"], [126.7, "3) NOTIFY PARTY"]]) p.t(39.2, y + d, s, "a", 7.3);
+    p.t(299.2, 101.4 + d, "MARKS AND NUMBERS", "a", 8, { center: true }); p.t(299.2, 115.5 + d, "CONTAINER NO.", "a", 8, { center: true });
+    p.t(415.7, 115.5 + d, "NO. OF PKGS", "a", 8, { center: true }); p.t(522.0, 115.5 + d, "DESCRIPTION OF GOODS", "a", 8, { center: true });
+    p.t(599.8, 101.4 + d, "1) GROSS WEIGHT (KGM)"); p.t(599.8, 115.5 + d, "2) MEASUREMENT (MTQ)");
+    p.t(762.2, 101.4 + d, "FREIGHT", "a", 8, { center: true });
+    p.t(733.8, 115.5 + d, "PREPAID", "a", 8, { center: true }); p.t(787.4, 115.5 + d, "COLLECT", "a", 8, { center: true });
+    p.t(38.2, 570.2, footerText(M.foot, deliv, date));
+    p.t(747.2, 571.8, "Page", "a", 9); p.t(781.8, 571.8, String(n), "a", 9);
+    return 145.2 + d;
+  };
+  const total = (top, lab, grey) => {
+    p.rect(33.0, top, 821.2, top + 50.1, grey); p.line(33.0, top + 1.5, 815.2, top + 1.5, DASH);
+    p.t(165.0, top + 11.8, lab, "ab", 8, { right: true });
+    for (const [dy, k, v] of [[11.8, "TOTAL MEASUREMENT:", `${f3(M.mtq)} MTQ`], [26.1, "TOTAL GROSSWEIGHT:", `${f3(M.gw)} KGM`], [42.5, "TOTAL PACK:", `${f0(M.pk)} PACKAGES`]]) {
+      p.t(276.0, top + dy, k, "a", 8, { right: true }); p.t(279.5, top + dy, v);
+    }
+  };
+  let y = newPage();
+  for (const b of M.keep) {
+    const rows = b.rows.map(({ r }) => [cell(r, 0), cell(r, 5) || cell(r, 6), cell(r, 10), cell(r, 16)]);
+    if (y + (rows.length - 1) * PITCH > BOTTOM && y > 150) y = newPage();
+    p.line(34.5, y - 10.2, 816.8, y - 10.2, DASH);
+    for (const r of rows) {
+      if (y > BOTTOM + 8) y = newPage();
+      [35.0, 219.2, 389.4].forEach((x, i) => { if (r[i]) p.t(x, y, r[i], "t"); });
+      if (r[3]) p.t(690.0, y, r[3], "t", 8, { right: true });
+      y += PITCH;
+    }
+    y += GAP - PITCH;
+  }
+  let last = y - GAP;
+  if (last + 57.5 > BOTTOM + 8) { newPage(); last = 116.7 - 7.4; }
+  total(last + 7.4, "PORT TOTAL:", .878);
+  newPage(); total(105.8, "GRAND TOTAL:", .753);
+  return await doc.save();
+}
+
+// ---------- CNTRS ----------
+const ONES = "ZERO ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN ELEVEN TWELVE THIRTEEN FOURTEEN FIFTEEN SIXTEEN SEVENTEEN EIGHTEEN NINETEEN".split(" ");
+const TENS = "- - TWENTY THIRTY FORTY FIFTY SIXTY SEVENTY EIGHTY NINETY".split(" ");
+const words = n => n < 20 ? ONES[n] : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? " " + ONES[n % 10] : "")
+  : `${ONES[Math.floor(n / 100)]} HUNDRED` + (n % 100 ? " " + words(n % 100) : "");
+
+function readCntrs(bytes, shed) {
+  const S = sheetCells(bytes), { rg, cell } = S, nr = rg.e.r + 1;
+  const titles = [], footers = [], skip = new Set();
+  for (let r = 0; r < nr; r++) {
+    if (cell(r, 14).startsWith("HEUNG A LINE") && cell(r, 27) === "Page") titles.push(r);
+    if (cell(r, 29).startsWith("PortOfDischarge")) footers.push(r);
+  }
+  footers.forEach(f => skip.add(f));
+  for (const t of titles) for (let r = t; r < nr; r++) { skip.add(r); if (cell(r, 1) === "CONTAINER NO.") break; }
+  let hdrLen = 0; for (let r = titles[0]; r < nr; r++) if (cell(r, 1) === "CONTAINER NO.") { hdrLen = r - titles[0] + 1; break; }
+  const shedOf = r => (cell(r, 2).match(/^\d+/) || [""])[0].padStart(4, "0");
+  let srow = -1; for (let r = 0; r < nr; r++) if (cell(r, 0) === "SHED NUMBER:" && shedOf(r) === shed) { srow = r; break; }
+  if (srow < 0) return null;
+  let sub = -1; for (let r = srow; r < nr; r++) if (cell(r, 3).startsWith("Total Container 20'")) { sub = r; break; }
+  const cs = [];
+  for (let r = srow + 1; r < sub; r++) {
+    if (skip.has(r)) continue;
+    if (/^[A-Z]{4}\d{7}$/.test(cell(r, 0))) cs.push({ rows: [r], no: cell(r, 0) });
+    else if (cs.length) { let any = false; for (let c = 0; c <= rg.e.c; c++) if (cell(r, c)) any = true; if (any) cs.at(-1).rows.push(r); }
+  }
+  let summ = -1, agents = -1;
+  for (let r = 0; r < nr; r++) if (cell(r, 1) === "Total Summary") { summ = r; break; }
+  for (let r = summ; r < nr; r++) if (cell(r, 22) === "As Agents") { agents = r; break; }
+  const head = { vessel: cell(titles[0] + 3, 7), voy: cell(titles[0] + 3, 12), arrival: cell(titles[0] + 3, 17) || "__/__/____", pod: cell(titles[0] + 3, 24) };
+  for (const c of cs) {
+    const r = c.rows[0];
+    Object.assign(c, { type: cell(r, 3), size: cell(r, 7), cons: c.rows.map(x => cell(x, 9)).filter(Boolean), gw: num(cell(r, 15)),
+                       status: cell(r, 18), pol: cell(r, 20), remark: cell(r, 22) });
+  }
+  return { S, titles, footers, hdrLen, srow, sub, summ, agents, cs, head, shedName: cell(srow, 5), foot: cell(footers[0], 29) };
+}
+const newRemark = (old, rem) => rem && !old.toUpperCase().endsWith(rem.toUpperCase()) ? (old.replace(RE_BY, "") + " " + rem).trim() : old;
+function counts(cs) {
+  const k = c => c.size.includes("(20')") ? 20 : /\((40|45)'\)/.test(c.size) ? 40 : 0;
+  const n = { 20: 0, 40: 0, 0: 0 }, ts = { 20: 0, 40: 0 }, tr = { 20: 0, 40: 0 };
+  for (const c of cs) { const s = k(c), up = c.remark.toUpperCase(); n[s]++;
+    if (s && up.includes("TRANSHIP")) ts[s]++; else if (s && up.includes("TRANSIT")) tr[s]++; }
+  return { n, ts, tr };
+}
+
+function cntrsXls(C, deliv, remarks, date) {
+  const LIMIT = 700, S = C.S, B = sheetBuilder(S), FOOT = S.h(C.footers[0]), titleRows = [];
+  const header = () => { B.page(); titleRows.push(B.aoa.length);
+    for (let r = C.titles[0]; r < C.titles[0] + C.hdrLen; r++) B.copy(r, row => { if (r === C.titles[0] + 3) row[28] = deliv; }); };
+  const footer = () => { while (B.ph + 13.2 + FOOT <= LIMIT - 60) B.blank();
+    B.copy(C.footers[0], row => row[29] = footerText(C.foot, deliv, date)); };
+  header(); B.copy(C.srow);
+  C.cs.forEach((c, i) => {
+    if (B.ph + c.rows.reduce((s, r) => s + S.h(r), 0) + FOOT > LIMIT) { footer(); header(); }
+    c.rows.forEach((r, k) => B.copy(r, row => { if (!k) { row[2] = i + 1; row[22] = newRemark(c.remark, remarks[c.no]) || null; } }));
+  });
+  const { n, ts, tr } = counts(C.cs.map(c => ({ ...c, remark: newRemark(c.remark, remarks[c.no]) })));
+  const tailH = [C.sub - 1, C.sub, C.sub + 1, C.sub + 2].concat(Array.from({ length: C.agents - C.summ + 2 }, (_, k) => C.summ - 1 + k)).reduce((s, r) => s + S.h(r), 0);
+  if (B.ph + tailH + FOOT > LIMIT) { footer(); header(); }
+  const sizes = [20, 40, 0];
+  for (let r = C.sub - 1; r <= C.sub + 2; r++) B.copy(r, row => { const k = r - C.sub; if (k >= 0 && k < 2) { row[20] = ts[sizes[k]] || "-"; row[26] = tr[sizes[k]] || "-"; } });
+  for (let r = C.summ - 1; r <= C.agents; r++) B.copy(r, row => {
+    const k = r - C.summ - 1;
+    if (k >= 0 && k < 3) {
+      const cnt = n[sizes[k]];
+      for (let c = 4; c < 18; c++) row[c] = null;
+      row[5] = cnt || "-"; if (cnt) row[7] = `(${words(cnt)} CONTAINER(S) ONLY)`;
+      if (k < 2) { row[20] = ts[sizes[k]]; row[26] = tr[sizes[k]]; }
+    }
+  });
+  footer();
+  titleRows.forEach((t, i) => { B.aoa[t][28] = i + 1; B.aoa[t][30] = titleRows.length; });
+  return B.sheet();
+}
+
+async function cntrsPdf(C, deliv, note, remarks, date) {
+  const doc = await PDFLib.PDFDocument.create(), F = await stdFonts(doc), pens = [], h = C.head;
+  const cs = C.cs.map(c => ({ ...c, remark: newRemark(c.remark, remarks[c.no]) }));
+  let p;
+  const page = () => {
+    p = pen(doc.addPage([841, 595]), F); pens.push(p);
+    p.t(428.1, 33.4, "HEUNG A LINE (THAILAND) CO.,LTD.", "ab", 12, { center: true });
+    p.t(428.1, 63.5, "TEL.02-0596200", "a", 9, { center: true });
+    for (const [x, y, s, f] of [[43.3, 80.4, "CONTAINER LIST FOR FEEDER", "ab"], [181.4, 80.4, h.vessel, "a"], [341.6, 81.0, "VOYAGE", "ab"],
+        [382.2, 81.0, h.voy, "a"], [436.0, 81.0, "ARRIVAL DATE", "ab"], [509.0, 81.0, h.arrival, "a"], [573.1, 78.6, "Port Of Discharge", "ab"],
+        [651.5, 78.6, h.pod, "a"], [693.5, 78.6, "Port Of Delivery", "ab"], [764.9, 78.6, deliv, "a"]]) p.t(x, y, s, f, 8.5);
+    if (note) p.t(764.9, 102.0, note, "t", 9.5, { color: RED });         // (ESCO GATE 2) under THLKR, every page
+    for (const y of [92.4, 111.9]) p.line(33.0, y, 816.0, y);
+    for (const [x, s] of [[39.8, "CONTAINER NO."], [106.0, "ITEM"], [138.8, "TYPE"], [180.2, "SIZE"], [297.4, "CONSIGNEE"],
+        [437.0, "GROSS WEIGHT"], [520.5, "STATUS"], [571.5, "POL"], [615.5, "REMARK"]]) p.t(x, 104.4, s, "ab");
+    p.t(817.6, 571.5, footerText(C.foot, deliv, date), "a", 8, { right: true });
+  };
+  const totals = (y, summary) => {
+    const { n, ts, tr } = counts(cs), zero = summary ? "0" : "-";
+    [[0, 20], [17.2, 40]].forEach(([dy, k]) => {
+      const cnt = n[k];
+      p.t(134.3, y + dy, `Total Container ${k}' :`, "a", 8, { right: true });
+      p.t(181.6, y + dy, cnt ? String(cnt) : "-", "ab", 8, { right: true });
+      if (cnt) p.t(187.4, y + dy, `(${words(cnt)} CONTAINER(S) ONLY)`, "ab");
+      p.t(421.0, y + dy, `Total Transhipment Con. ${k}' :`); p.t(574.9, y + dy, ts[k] ? String(ts[k]) : zero, "ab", 8, { right: true });
+      p.t(600.8, y + dy, `Total Transit Con. ${k}' :`); p.t(730.8, y + dy, tr[k] ? String(tr[k]) : zero, "ab", 8, { right: true });
+    });
+    p.t(134.2, y + 34.3, "Total Container Other :", "a", 8, { right: true });
+    p.t(181.6, y + 34.3, n[0] ? String(n[0]) : "-", "ab", 8, { right: true });
+    if (n[0]) p.t(187.4, y + 34.3, `(${words(n[0])} CONTAINER(S) ONLY)`, "ab");
+  };
+  page();
+  p.t(38.0, 123.2, "SHED NUMBER:", "ab"); p.t(125.2, 123.2, C.S.cell(C.srow, 2).padStart(4, "0"));
+  if (C.shedName) { const t = await thaiImage(doc, C.shedName, 7.5); p.image(t.img, 148.4, 123.2 - t.base, t.w, t.h); }
+  let y = 137.2;
+  cs.forEach((c, i) => {
+    if (y > 553.1) { page(); y = 130.5; }
+    p.t(40.3, y, c.no); p.t(113.6, y, String(i + 1), "a", 8, { center: true }); p.t(127.2, y, c.type); p.t(171.9, y, c.size);
+    c.cons.slice(0, 2).forEach((l, k) => p.t(215.7, y + 9.2 * k, l));
+    p.t(489.9, y, f3(c.gw), "a", 8, { right: true }); p.t(493.9, y, "KGM");
+    p.t(518.7, y, c.status); p.t(563.0, y, c.pol); p.t(598.4, y, c.remark);
+    y += 19.8;
+  });
+  let lab = y - 19.8 + 30.1;
+  if (lab + 34.3 > 556) { page(); lab = 123.1; }
+  totals(lab, false);
+  if (lab + 157.4 > 556) { page(); lab = 80; }
+  p.line(34.8, lab + 46.3, 817.8, lab + 46.3);
+  p.t(50.5, lab + 60.1, "Total Summary", "ab");
+  totals(lab + 74.1, true);
+  p.t(452.1, lab + 139.8, "HEUNG A LINE (THAILAND) CO.,LTD.", "ab", 9); p.t(578.2, lab + 157.4, "As Agents");
+  pens.forEach((q, i) => { q.t(747.2, 35.1, "Page", "a", 9); q.t(785.7, 35.1, String(i + 1), "a", 9, { right: true });
+    q.t(789.2, 35.7, "/", "a", 10); q.t(793.2, 35.1, String(pens.length), "a", 9); });
+  return await doc.save();
+}
+
+// ---------- Process: read everything once; files are rebuilt whenever a REMARK changes ----------
+function process() {
+  const shed = $("shed").value, cfg = SHEDS[shed];
+  const clis = readClis(shed);
+  const mf = byKind("mf") && readMf(byKind("mf").bytes, shed);
+  const cn = byKind("cntrs") && readCntrs(byKind("cntrs").bytes, shed);
+  const mm = byKind("mmanTxt") && splitMmanTxt(byKind("mmanTxt"), shed, "");
+  const blOf = {};
+  if (byKind("mmanTxt")) for (const b of mmanBlocks(byKind("mmanTxt")).blocks) if (b[0].slice(50, 54) === shed) for (const l of b.slice(1)) blOf[l.slice(0, 11)] = b[0].slice(0, 20).trim();
+  if (mf) for (const b of mf.keep) for (const { r } of b.rows) for (const no of mf.S.cell(r, 5).match(/\b[A-Z]{4}\d{7}\b/g) || []) blOf[no] ||= b.bl;
+  const nos = Object.keys(clis).length ? Object.keys(clis) : cn ? cn.cs.map(c => c.no) : [];
+  job = { shed, cfg, clis, mf, cn, mm, blOf, nos, chosen: {} };
+}
+
+async function build() {
+  const { shed, cfg, clis, mf, cn, mm } = job, d = now(), date = stampTh(d), stamp = stampTxt(d);
+  const gateNote = shed === "0332" ? GATES[$("gate").value] : "";
+  const mfNote = cfg.note || "LKB " + GATES[$("gate").value];
+  const remarks = {};
+  for (const no of job.nos) if (job.chosen[no] && job.chosen[no] !== (clis[no]?.remark || "")) remarks[no] = job.chosen[no];
+  const recv = clisRecv(), o = [], code = cfg.code, add = (name, r) => { if (r) o.push({ name, bytes: r.bytes || r }); };
+  for (const f of files) {
+    if (f.kind === "clis325") add(`clis_${code} (1).txt`, splitTxt(f, shed, false, remarks, stamp));
+    if (f.kind === "clis775") add(`clis_${code} (2).txt`, splitTxt(f, shed, true, remarks, stamp));
+    if (f.kind === "clisXml") add(`clis_${code} (1).xml`, splitClisXml(f, shed, remarks));
+    if (f.kind === "mmanTxt") add(`mman-${code}.txt`, splitMmanTxt(f, shed, recv));
+    if (f.kind === "mmanXml") add(`mman-${code}.xml`, splitMmanXml(f, shed, recv));
+  }
+  if (mf?.keep.length) { add(`mf-${code}.pdf`, await mfPdf(mf, cfg.deliv, mfNote, date)); add(`mf-${code}.xls`, mfXls(mf, cfg.deliv, mfNote + "", date)); }
+  if (cn) { add(`cntrs-${code}.pdf`, await cntrsPdf(cn, cfg.deliv, gateNote, remarks, date)); add(`cntrs-${code}.xls`, cntrsXls(cn, cfg.deliv, remarks, date)); }
+  outs = o;
+  // ---- every file must tell the same story ----
+  const bad = [], final = no => job.chosen[no] || clis[no]?.remark || "";
+  const sets = { CLIS: new Set(Object.keys(clis)) };
+  if (mm) sets.MMAN = new Set(mm.cntrs);
+  if (mf) sets.MF = new Set(mf.cntrs);
+  if (cn) sets.CNTRS = new Set(cn.cs.map(c => c.no));
+  for (const [k, s] of Object.entries(sets)) if (!s.size) delete sets[k];
+  const all = new Set(Object.values(sets).flatMap(s => [...s]));
+  for (const [k, s] of Object.entries(sets)) { const miss = [...all].filter(x => !s.has(x)); if (miss.length) bad.push(`${k} ไม่มีตู้ ${miss.join(", ")}`); }
+  if (mm && mf) { const a = new Set(mf.keep.map(b => b.bl)), b = new Set(mm.bl);
+    const x = [...a].filter(v => !b.has(v)), y = [...b].filter(v => !a.has(v));
+    if (x.length || y.length) bad.push(`B/L MF กับ MMAN ไม่ตรง: มีใน MF เท่านั้น ${x.join(", ") || "-"} · มีใน MMAN เท่านั้น ${y.join(", ") || "-"}`); }
+  if (cn) for (const c of cn.cs) {
+    const d = clis[c.no]; if (!d) continue;
+    if (d.gw != null && Math.abs(d.gw - c.gw) > .5) bad.push(`${c.no} น้ำหนัก CLIS ${f3(d.gw)} ≠ CNTRS ${f3(c.gw)}`);
+    const r = final(c.no), cr = newRemark(c.remark, remarks[c.no]);
+    if (r && !cr.toUpperCase().endsWith(r.toUpperCase())) bad.push(`${c.no} REMARK CLIS "${r}" ≠ CNTRS "${cr}"`);
+  }
+  const empty = job.nos.filter(no => !final(no));
+  if (empty.length) bad.unshift(`REMARK ว่าง ${empty.length} ตู้: ${empty.join(", ")} — กด "เติม BY.. ตามกฎ" หรือเลือกในตาราง`);
+  if (!mf) bad.push("ไม่มีไฟล์ MF"); else if (!mf.keep.length) bad.push("MF ไม่มี B/L ของ SHED " + shed);
+  if (!cn) bad.push("ไม่มีไฟล์ CNTRS หรือไม่มี SHED NUMBER " + shed);
+  if (!sets.CLIS) bad.push("ไม่มีไฟล์ CLIS ของ SHED " + shed);
+  $("checks").className = bad.length ? "checks" : "checks pass";
+  $("checks").innerHTML = bad.length ? `<h3>⚠ ต้องตรวจ ${bad.length} รายการ</h3><ul>${bad.map(b => `<li>${esc(b)}</li>`).join("")}</ul>`
+                                     : `✓ ทุกไฟล์ตรงกัน — ${all.size} ตู้${mf ? ` · ${mf.keep.length} B/L` : ""} · REMARK ครบ`;
+  await render(recv);
+}
+
+function renderTable() {
+  const { cfg, clis, nos, blOf, cn } = job;
+  const cnOf = Object.fromEntries((cn?.cs || []).map(c => [c.no, c]));
+  let empty = 0;
+  $("tbody").innerHTML = nos.map((no, i) => {
+    const d = clis[no] || { remark: "", dg: false, reefer: false }, rule = remarkRule(cfg.deliv, d.dg, d.reefer);
+    const cur = job.chosen[no] || d.remark;
+    if (!cur) empty++;
+    const opts = ["", ...new Set([...BYS, d.remark].filter(Boolean))];
+    const size = d.size || cnOf[no]?.size || "";
+    return `<tr class="${!cur ? "empty" : job.chosen[no] && job.chosen[no] !== d.remark ? "filled" : ""}"><td>${i + 1}</td><td>${no}</td><td>${esc(blOf[no] || "")}</td>` +
+      `<td>${esc(size)}</td><td>${d.dg ? `ใช่${d.imo ? ` (CLASS ${d.imo} UN ${d.undg})` : ""}` : ""}</td><td>${d.reefer ? "ใช่" : ""}</td>` +
+      `<td class="l rem">${esc(d.remark) || "ว่าง"}</td><td>${rule}</td>` +
+      `<td><select data-no="${no}">${opts.map(o => `<option value="${esc(o)}"${o === cur ? " selected" : ""}>${o ? esc(o) : "— ว่าง —"}</option>`).join("")}</select></td></tr>`;
+  }).join("");
+  $("remState").className = "st " + (empty ? "ng" : "ok");
+  $("remState").textContent = empty ? `⚠ REMARK ว่าง ${empty} ตู้ — ต้องเติมก่อนใช้ไฟล์` : "✓ REMARK ครบทุกตู้";
+}
+
+async function render(recv) {
+  const { cfg, mf, cn, shed } = job;
+  $("info").innerHTML = files.map(f => `<div class="k">${LABEL[f.kind]}</div><div>${esc(f.name)}</div>`).join("") +
+    `<div class="k">SHED</div><div><b>${shed} → ${cfg.deliv}${shed === "0332" ? " " + GATES[$("gate").value] : ""}</b></div>` +
+    (mf ? `<div class="k">MF</div><div>${mf.keep.length} B/L · ${f3(mf.mtq)} MTQ · ${f3(mf.gw)} KGM · ${f0(mf.pk)} PACKAGES</div>` : "") +
+    (cn ? `<div class="k">CNTRS</div><div>${cn.cs.length} ตู้</div>` : "") +
+    `<div class="k">ReceivedControlNumber</div><div>${recv || "ไม่มี (คง MMAN ตามเดิม)"}</div>`;
+  renderTable();
+  $("result").classList.remove("hidden");
+  $("dlFiles").innerHTML = outs.map((d, i) => `<button class="ghost small" data-d="${i}">${esc(d.name)}</button>`).join("");
+  const box = $("preview"); box.innerHTML = ""; pages = [];
+  for (const { name, bytes } of outs.filter(o => o.name.endsWith(".pdf"))) {
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n), vp = page.getViewport({ scale: 1.2 });
+      const fig = document.createElement("figure"), cv = document.createElement("canvas");
+      cv.width = vp.width; cv.height = vp.height;
+      const i = pages.length; pages.push({ label: name, n, page });
+      fig.append(cv); fig.insertAdjacentHTML("beforeend", `<figcaption>${esc(name)} หน้า ${n}</figcaption>`);
+      cv.onclick = () => openViewer(i); box.append(fig);
+      await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+    }
+  }
+}
+
+// ---------- viewer ----------
+let pages = [], vAt = 0;
+async function openViewer(i) {
+  vAt = (i + pages.length) % pages.length;
+  const { label, n, page } = pages[vAt];
+  $("vTitle").textContent = `${label} หน้า ${n}  (${vAt + 1}/${pages.length})`;
+  const vp = page.getViewport({ scale: 2.5 }), cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height;
+  $("vPage").replaceChildren(cv); $("viewer").classList.remove("hidden");
+  await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+}
+$("vClose").onclick = () => $("viewer").classList.add("hidden");
+$("vPrev").onclick = () => openViewer(vAt - 1); $("vNext").onclick = () => openViewer(vAt + 1);
+document.addEventListener("keydown", e => { if ($("viewer").classList.contains("hidden")) return;
+  if (e.key === "Escape") $("viewer").classList.add("hidden"); if (e.key === "ArrowLeft") openViewer(vAt - 1); if (e.key === "ArrowRight") openViewer(vAt + 1); });
+
+// ---------- files & events ----------
+async function takeFiles(list) {
+  const skipped = [];
+  for (const f of list) {
+    const bytes = new Uint8Array(await f.arrayBuffer()), kind = kindOf(f.name, bytes);
+    if (!kind) { skipped.push(f.name); continue; }
+    files = files.filter(x => x.kind !== kind).concat({ name: f.name, kind, bytes });
+  }
+  const order = Object.keys(LABEL); files.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  $("dropText").innerHTML = files.length ? files.map(f => `${LABEL[f.kind]}: <b>${esc(f.name)}</b>`).join(" · ") + " (คลิกเพื่อเพิ่ม / เปลี่ยนไฟล์)"
+                                         : "ลากไฟล์มาวาง หรือ <b>คลิกเพื่อเลือกไฟล์</b>";
+  $("msg").textContent = skipped.length ? `ไม่รู้จักไฟล์: ${skipped.join(", ")}` : "";
+  dirty();
+}
+function update() { $("process").disabled = !files.length; $("clear").disabled = !files.length; $("gate").disabled = $("shed").value !== "0332"; }
+function dirty() {
+  update();
+  const st = $("state");
+  if (!files.length) { st.className = "hint"; st.textContent = "ใส่ไฟล์ แล้วกด Process"; return; }
+  st.className = job ? "hint stale" : "hint"; st.textContent = job ? "มีการแก้ไข — กด Process อีกครั้ง" : "พร้อมแล้ว — กด Process";
+}
+const d0 = $("drop");
+d0.onclick = () => $("file").click();
+$("file").onchange = e => { if (e.target.files.length) takeFiles([...e.target.files]); e.target.value = ""; };
+d0.ondragover = e => { e.preventDefault(); d0.classList.add("over"); };
+d0.ondragleave = () => d0.classList.remove("over");
+d0.ondrop = e => { e.preventDefault(); d0.classList.remove("over"); if (e.dataTransfer.files.length) takeFiles([...e.dataTransfer.files]); };
+$("shed").onchange = $("gate").onchange = dirty;
+$("clear").onclick = () => { files = []; job = null; outs = []; $("result").classList.add("hidden"); $("dropText").innerHTML = "ลากไฟล์มาวาง หรือ <b>คลิกเพื่อเลือกไฟล์</b>"; $("msg").textContent = ""; dirty(); };
+$("process").onclick = async () => {
+  const b = $("process"); b.disabled = true; b.textContent = "กำลังประมวลผล…"; $("msg").textContent = "";
+  try { process(); await build(); $("state").className = "hint"; $("state").textContent = "ทำไฟล์แล้ว (เปลี่ยน REMARK ในตาราง ไฟล์จะทำใหม่ทันที)"; }
+  catch (e) { console.error(e); $("msg").textContent = "ทำไม่สำเร็จ: " + e.message; }
+  b.textContent = "Process"; update();
+};
+$("tbody").onchange = async e => { const s = e.target.closest("select[data-no]"); if (!s) return; job.chosen[s.dataset.no] = s.value; await build(); };
+$("fill").onclick = async () => {
+  for (const no of job.nos) { const d = job.clis[no] || {}; if (!(job.chosen[no] || d.remark)) job.chosen[no] = remarkRule(job.cfg.deliv, d.dg, d.reefer); }
+  await build();
+};
+$("unfill").onclick = async () => { job.chosen = {}; await build(); };
+
+function save(bytes, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$("dlFiles").onclick = e => { const b = e.target.closest("button[data-d]"); if (b) save(outs[+b.dataset.d].bytes, outs[+b.dataset.d].name); };
+const CRC = (() => { const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = t[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }; })();
+function zipStore(list) {
+  const enc = new TextEncoder(), parts = [], dir = []; let off = 0;
+  for (const f of list) {
+    const name = enc.encode(f.name), data = new Uint8Array(f.bytes), crc = CRC(data);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2]]
+      .forEach(([o, v, n]) => n === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4],
+     [28, name.length, 2], [42, off, 4]].forEach(([o, v, n]) => n === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    parts.push(h, name, data); dir.push(c, name); off += 30 + name.length + data.length;
+  }
+  const size = dir.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [8, list.length, 2], [10, list.length, 2], [12, size, 4], [16, off, 4]]
+    .forEach(([o, v, n]) => n === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return new Blob([...parts, ...dir, e], { type: "application/zip" });
+}
+$("download").onclick = async () => {
+  if (!outs.length) return;
+  const msg = $("dlMsg");
+  if (!window.showDirectoryPicker) {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(zipStore(outs)); a.download = `ICD-${job.cfg.code}.zip`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000); msg.textContent = `${outs.length} ไฟล์ในไฟล์ ZIP`; return;
+  }
+  let dir; try { dir = await window.showDirectoryPicker({ id: "icd", mode: "readwrite", startIn: "downloads" }); } catch { return; }
+  const bad = [];
+  for (const d of outs) { try { const w = await (await dir.getFileHandle(d.name, { create: true })).createWritable(); await w.write(d.bytes); await w.close(); } catch { bad.push(d.name); } }
+  msg.className = bad.length ? "hint stale" : "hint";
+  msg.textContent = bad.length ? `บันทึกไม่ได้: ${bad.join(", ")} (ปิดไฟล์ที่เปิดอยู่ก่อน)` : `บันทึก ${outs.length} ไฟล์แล้ว`;
+};
+update();
+</script>
+</body>
+</html>
