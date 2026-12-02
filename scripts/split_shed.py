@@ -322,12 +322,14 @@ class Sheet:
             self.d.HPageBreaks.Add(self.d.Range('A%d' % r))
 
 
-def export(sh, xls_path, pdf_path, notes):
+def export(sh, xls_path, pdf_path, notes, before_pdf=None):
     """save the .xls as built, then add the red notes and print to PDF (not saved)"""
     sh.set_breaks()
     if os.path.exists(xls_path):
         os.remove(xls_path)
     sh.wb.SaveAs(os.path.abspath(xls_path), FileFormat=56)
+    if before_pdf:
+        before_pdf(sh)
     for (r, c, text, size) in notes:
         cell = sh.d.Cells(r, c)
         cell.Value = text
@@ -631,7 +633,26 @@ def split_cntrs(xl, path, shed, deliv, note, out_xls, out_pdf, remarks=None):
         sh.d.Cells(t, 31).Value = total
     wb.Close(False)
     # red note under the Port Of Delivery (LKR only): (ESCO GATE 2) / (TIFFA GATE 8)
-    export(sh, out_xls, out_pdf, [(t + 4, 29, note, 13) for t in title_rows] if note else [])
+    def gate_note(sh):
+        """PDF only: THLKR, then the red gate on a 2nd line, then the header line (row made 16 pt taller)"""
+        for t in title_rows:
+            r = t + 3                                      # CONTAINER LIST FOR FEEDER ... Port Of Delivery row
+            top0, h0 = sh.d.Rows(r).Top, sh.d.Rows(r).RowHeight
+            lines = [x for x in sh.d.Shapes if x.Height == 0 and top0 <= x.Top <= top0 + h0]
+            offs = [(x, x.Top - top0) for x in lines]
+            sh.d.Rows(r).RowHeight = h0 + 16
+            for x, o in offs:
+                x.Top = top0 + o + 16
+            c = sh.d.Cells(r, 29)                          # THLKR stays in the cell, the gate in a red borderless textbox below it
+            tb = sh.d.Shapes.AddTextbox(1, c.Left + 1.5, top0 + 13, 120, 16)
+            tb.Line.Visible = False; tb.Fill.Visible = False
+            tf = tb.TextFrame
+            tf.MarginLeft = tf.MarginRight = tf.MarginTop = tf.MarginBottom = 0
+            tf.Characters().Text = note
+            f = tf.Characters().Font
+            f.Name = 'Angsana New'; f.Size = 13; f.Color = 255
+
+    export(sh, out_xls, out_pdf, [], gate_note if note else None)
     return {'cntrs': [A(c[0]) for c in cntrs],
             'gw': {A(c[0]): xs.cell_value(c[0], 15) for c in cntrs},
             'remark': {A(c[0]): ((remarks or {}).get(A(c[0])) and

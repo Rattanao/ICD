@@ -18,7 +18,7 @@ Reference job: `Downloads/14-ICD` (TS CHIBA 2625S), system examples kept in `out
 
 | SHED | code | PlaceDelivery | REMARK rule | red note |
 |---|---|---|---|---|
-| 0332 | lkb | THLKR | general BY TRAIN · DG (CLASS / UN) or REEFER BY TRUCK | MF `LKB (ESCO GATE 2)` every page · CNTRS `(ESCO GATE 2)` under THLKR (`--gate 8` -> TIFFA GATE 8) |
+| 0332 | lkb | THLKR | general BY TRAIN · DG (CLASS / UN) or REEFER BY TRUCK | MF `LKB (ESCO GATE 2)` every page · CNTRS `(ESCO GATE 2)` under THLKR, above the header line (`--gate 8` -> TIFFA GATE 8) |
 | 0110 | bmt | THBMT | BY BARGE | MF `LAEM CHABANG / BMT` (no example yet — confirm on first job) |
 | 0302 | sct | THSCT | BY TRUCK | MF `LAEM CHABANG / SCT` (no example yet — confirm on first job) |
 
@@ -39,6 +39,6 @@ Containers in CLIS / MMAN / MF / CNTRS, B/L in MF vs MMAN, gross weight CLIS vs 
 - **MMAN txt -> mman-<code>.txt**: PSKV header kept; each B/L line (4460 wide, shed at col 51-54, sub-B/L like ...546A are B/L of their own) with its container lines; B/L line's last char = last-B/L flag: `N`, the last kept B/L `Y`; container lines unchanged.
 - **MMAN xml -> mman-<code>.xml** (CustomsMasterSeaCargoManifest): `<GoodsShipment>` of the shed only; B/L-level `<LastEntry>` (before `<ContainerDetail>`) `N`, the last kept B/L `Y`; container `<LastEntry>` unchanged.
 - **MF.xls -> mf-<code>.xls/.pdf**: B/L whose `1) SHED NO.` = shed; the shed / country / CARGO MOVEMENT / TAX ID notes removed and rows left empty dropped; vessel row gets `<note> ` in col I on every page (red in the PDF); B/L dashed separators; PORT TOTAL recomputed; pages filled to the system page height (row heights: title 28.8, VESSEL / PORT 18, column header 17.4 / 15.6, text 17.4, blank 13.2, footer 19.8), a B/L is not split unless longer than a page; last page = GRAND TOTAL page; footer `PortOfDischarge: THLCH PlaceDelivery: <PlaceDelivery> RecvControlNo: ... Print Date : <now, BE year>`. Cells identical to the example except Print Date.
-- **cntrs.xls -> cntrs-<code>.xls/.pdf**: `Port Of Delivery` = PlaceDelivery, the SHED NUMBER section only, items renumbered from 1, shed sub-total, Total Summary of that shed, As Agents, footer with PlaceDelivery, `Page n / N`; LKR: red `(ESCO GATE 2)` under THLKR in the PDF.
+- **cntrs.xls -> cntrs-<code>.xls/.pdf**: `Port Of Delivery` = PlaceDelivery, the SHED NUMBER section only, items renumbered from 1, shed sub-total, Total Summary of that shed, As Agents, footer with PlaceDelivery, `Page n / N`; LKR: red `(ESCO GATE 2)` under THLKR, above the header line, in the PDF (row made taller, line moved down; .xls unchanged).
 
 Report to the user: the lines the script prints (containers per file, REMARK, B/L list, totals, pages, CHECK) and send the output files.
