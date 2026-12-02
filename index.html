@@ -151,7 +151,7 @@
     <div class="page" id="vPage"></div>
   </div>
 </main>
-<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-02a</footer>
+<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-02b</footer>
 
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -588,7 +588,7 @@ async function cntrsPdf(C, deliv, note, remarks, date) {
     for (const [x, y, s, f] of [[43.3, 80.4, "CONTAINER LIST FOR FEEDER", "ab"], [181.4, 80.4, h.vessel, "a"], [341.6, 81.0, "VOYAGE", "ab"],
         [382.2, 81.0, h.voy, "a"], [436.0, 81.0, "ARRIVAL DATE", "ab"], [509.0, 81.0, h.arrival, "a"], [573.1, 78.6, "Port Of Discharge", "ab"],
         [651.5, 78.6, h.pod, "a"], [693.5, 78.6, "Port Of Delivery", "ab"], [764.9, 78.6, deliv, "a"]]) p.t(x, y, s, f, 8.5);
-    if (note) p.t(764.9, 102.0, note, "t", 9.5, { color: RED });         // (ESCO GATE 2) under THLKR, every page
+    if (note) p.t(764.9, 90.6, note, "t", 9.5, { color: RED });          // (ESCO GATE 2) under THLKR, above the line, every page
     for (const y of [92.4, 111.9]) p.line(33.0, y, 816.0, y);
     for (const [x, s] of [[39.8, "CONTAINER NO."], [106.0, "ITEM"], [138.8, "TYPE"], [180.2, "SIZE"], [297.4, "CONSIGNEE"],
         [437.0, "GROSS WEIGHT"], [520.5, "STATUS"], [571.5, "POL"], [615.5, "REMARK"]]) p.t(x, 104.4, s, "ab");
