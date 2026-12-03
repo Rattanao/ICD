@@ -345,12 +345,23 @@ def export(sh, xls_path, pdf_path, notes, before_pdf=None):
     # one system page per sheet: scale the tallest page to A4 landscape
     bounds = sh.page_starts + [sh.row]
     tallest = max(sum(sh.d.Rows(r).RowHeight for r in range(a, b)) for a, b in zip(bounds, bounds[1:]))
-    width = sh.d.UsedRange.Width
-    ps.Zoom = max(10, min(100, int(min((595 - 30) / tallest, (842 - 30) / width) * 100)))
+    width = max([sh.d.UsedRange.Width] + [s.Left + s.Width for s in sh.d.Shapes]) + 2   # lines / the gate textbox can stick out past the last column
+    zoom = max(10, min(100, int(min((595 - 30) / tallest, (842 - 30) / width) * 100)))
     ps.CenterHorizontally = True
-    if os.path.exists(pdf_path):
-        os.remove(pdf_path)
-    sh.d.ExportAsFixedFormat(0, os.path.abspath(pdf_path), IgnorePrintAreas=False)
+    # Excel prints columns a little wider than their nominal width (how much depends on the fonts / printer),
+    # so a page can spill into a blank right-hand page: check the PDF and step the zoom down until it doesn't
+    import pymupdf
+    want = len(sh.page_starts)
+    while True:
+        ps.Zoom = zoom
+        if os.path.exists(pdf_path):
+            os.remove(pdf_path)
+        sh.d.ExportAsFixedFormat(0, os.path.abspath(pdf_path), IgnorePrintAreas=False)
+        with pymupdf.open(pdf_path) as doc:
+            got = len(doc)
+        if got <= want or zoom <= 40:
+            break
+        zoom -= 2
     sh.wb.Close(False)
 
 
@@ -490,7 +501,7 @@ def split_mf(xl, path, shed, deliv, note, out_xls, out_pdf):
         c.Value = note + ' '
         c.Font.Name = 'Angsana New'; c.Font.Size = 12
     wb.Close(False)
-    export(sh, out_xls, out_pdf, [(vr, 9, note + ' ', 16) for vr in vessel_rows])
+    export(sh, out_xls, out_pdf, [(vr, 9, note + ' ', 16 if len(note) <= 17 else 13) for vr in vessel_rows])   # longer notes smaller: col I-K end at NATIONALITY
     cn = []
     for b in keep:
         for r, _ in b['rows']:
@@ -644,7 +655,7 @@ def split_cntrs(xl, path, shed, deliv, note, out_xls, out_pdf, remarks=None):
             for x, o in offs:
                 x.Top = top0 + o + 16
             c = sh.d.Cells(r, 29)                          # THLKR stays in the cell, the gate in a red borderless textbox below it
-            tb = sh.d.Shapes.AddTextbox(1, c.Left + 1.5, top0 + 13, 120, 16)
+            tb = sh.d.Shapes.AddTextbox(1, c.Left + 1.5, top0 + 13, 62, 16)
             tb.Line.Visible = False; tb.Fill.Visible = False
             tf = tb.TextFrame
             tf.MarginLeft = tf.MarginRight = tf.MarginTop = tf.MarginBottom = 0

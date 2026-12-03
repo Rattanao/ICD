@@ -475,7 +475,7 @@ async function mfPdf(M, deliv, note, date) {
     p = pen(doc.addPage([841, 595]), F); n++;
     let d = 0;
     if (n === 1) { p.rect(348.7, 18.0, 518.8, 46.3); p.t(433.7, 36.6, "CARGO MANIFEST", "ab", 13, { center: true }); } else d = -28.5;
-    p.t(339.0, 66.2 + d, note, "a", 10, { color: RED });
+    p.t(339.0, 66.2 + d, note, "a", note.length > 17 ? 8.5 : 10, { color: RED });   // longer notes (LAEM CHABANG / BMT) smaller so they stop before NATIONALITY
     for (const [x, y, s, f] of [[34.5, 66.2, "VESSEL & VOYAGE", "ab"], [123.2, 66.2, M.vessel, "a"], [440.8, 66.2, "NATIONALITY  OF SHIP", "ab"],
         [631.3, 67.8, "ARRIVAL DATE", "ab"], [727.9, 67.8, "01/01/1900", "a"], [34.5, 81.9, "PORT OF LOADING", "ab"], [123.2, 81.9, M.pol, "a"],
         [239.2, 81.9, "PORT OF DISCHARGE", "ab"], [339.0, 81.9, M.pod, "a"], [442.4, 81.9, "NEXT PORT OF CALL", "ab"], [631.3, 81.9, "NAME OF MASTER", "ab"]])
