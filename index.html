@@ -82,6 +82,14 @@
   .hidden { display: none !important; }
   footer { text-align: center; color: var(--muted); font-size: 13px; padding-bottom: 24px; }
   footer a { color: var(--navy); }
+  .guide { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 14px; }
+  .guide > summary { padding: 10px 14px; font-weight: 700; color: var(--navy); cursor: pointer; }
+  .guide details { border-top: 1px solid var(--line); }
+  .guide details > summary { padding: 9px 14px 9px 26px; cursor: pointer; font-weight: 600; color: var(--text); }
+  .guide details[open] > summary { background: var(--navy-soft); color: var(--navy); }
+  .guide ul { margin: 6px 0 10px; padding: 0 16px 0 46px; line-height: 1.7; color: var(--text); }
+  .guide code { background: var(--navy-soft); color: var(--navy); padding: 1px 6px; border-radius: 4px; }
+  .guide .hint { margin: 0; text-align: left; padding: 9px 14px; border-top: 1px solid var(--line); color: var(--red); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -113,16 +121,29 @@
       </div>
     </div>
     <div id="state" class="hint">ใส่ไฟล์ แล้วกด Process</div>
-    <p class="rules">
-      เก็บเฉพาะตู้ / B/L ของ SHED ที่เลือก: <b>clis_&lt;code&gt; (1).txt</b> (325) · <b>(2).txt</b> (775, แถวสุดท้าย <code>Y</code>) · <b>(1).xml</b> ·
-      <b>mman-&lt;code&gt;.txt/.xml</b> (B/L สุดท้าย <code>Y</code>, ReceivedControlNumber จาก CLIS ถ้ามี) ·
-      <b>mf-&lt;code&gt;.pdf/.xls</b> (PORT TOTAL ใหม่, ตัวแดง LKB (ESCO GATE 2) ทุกหน้า) · <b>cntrs-&lt;code&gt;.pdf/.xls</b> (ITEM เริ่ม 1, Total Summary ของ SHED, GATE สีแดงใต้ THLKR)<br>
-      <b>REMARK ต้องมีข้อความ</b> — ว่างจะขึ้นเตือน กด <b>เติม BY.. ตามกฎ</b> หรือเลือกเองทีละตู้ แล้วเติมให้ใน CLIS ทุกไฟล์ + REMARK ใน CNTRS:
-      <code>THLKR</code> สินค้าทั่วไป BY TRAIN · DG (CLASS / UN) และ REEFER BY TRUCK · <code>THBMT</code> BY BARGE · <code>THSCT</code> BY TRUCK<br>
-      ตรวจว่า <b>ทุกไฟล์ตรงกัน</b>: ตู้ (CLIS / MMAN / MF / CNTRS) · B/L (MMAN / MF) · น้ำหนัก (CLIS / CNTRS) · REMARK (CLIS / CNTRS) ·
-      ไฟล์ .xls จากเว็บมีค่าครบตามตำแหน่งเดิม แต่ไม่มีเส้น / สี (ต้องการแบบเหมือนระบบทุกจุด ใช้ skill <code>split-shed</code>)<br>
-      ไฟล์ถูกประมวลผลในเบราว์เซอร์ของคุณเท่านั้น ไม่มีการอัปโหลดไปที่ใด
-    </p>
+    <details class="guide">
+      <summary>📖 คู่มือ / กฎการทำงาน (กดเพื่อเปิด)</summary>
+      <details><summary>1. ไฟล์ที่ได้ (เก็บเฉพาะตู้ / B/L ของ SHED ที่เลือก)</summary><ul>
+        <li><b>clis_&lt;code&gt; (1).txt</b> (325) · <b>(2).txt</b> (775, แถวสุดท้าย <code>Y</code>) · <b>(1).xml</b></li>
+        <li><b>mman-&lt;code&gt;.txt/.xml</b> (B/L สุดท้าย <code>Y</code>, ReceivedControlNumber จาก CLIS ถ้ามี)</li>
+        <li><b>mf-&lt;code&gt;.pdf/.xls</b> (PORT TOTAL ใหม่, ตัวแดง LKB (ESCO GATE 2) ทุกหน้า)</li>
+        <li><b>cntrs-&lt;code&gt;.pdf/.xls</b> (ITEM เริ่ม 1, Total Summary ของ SHED, GATE สีแดงใต้ THLKR)</li>
+        <li>ไฟล์ .xls จากเว็บมีค่าครบตามตำแหน่งเดิม แต่ไม่มีเส้น / สี (ต้องการแบบเหมือนระบบทุกจุด ใช้ skill <code>split-shed</code>)</li>
+      </ul></details>
+      <details><summary>2. REMARK (BY TRAIN / TRUCK / BARGE)</summary><ul>
+        <li><b>REMARK ต้องมีข้อความ</b> — ว่างจะขึ้นเตือน</li>
+        <li>กด <b>เติม BY.. ตามกฎ</b> หรือเลือกเองทีละตู้ แล้วเติมให้ใน CLIS ทุกไฟล์ + REMARK ใน CNTRS</li>
+        <li><code>THLKR</code> สินค้าทั่วไป BY TRAIN · DG (CLASS / UN) และ REEFER BY TRUCK</li>
+        <li><code>THBMT</code> BY BARGE · <code>THSCT</code> BY TRUCK</li>
+      </ul></details>
+      <details><summary>3. ตรวจว่าทุกไฟล์ตรงกัน</summary><ul>
+        <li>ตู้ (CLIS / MMAN / MF / CNTRS)</li>
+        <li>B/L (MMAN / MF)</li>
+        <li>น้ำหนัก (CLIS / CNTRS)</li>
+        <li>REMARK (CLIS / CNTRS)</li>
+      </ul></details>
+      <p class="hint">ไฟล์ถูกประมวลผลในเบราว์เซอร์ของคุณเท่านั้น ไม่มีการอัปโหลดไปที่ใด</p>
+    </details>
     <div class="msg" id="msg"></div>
   </section>
 
@@ -151,7 +172,7 @@
     <div class="page" id="vPage"></div>
   </div>
 </main>
-<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-02b</footer>
+<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-03</footer>
 
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
