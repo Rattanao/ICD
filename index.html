@@ -50,6 +50,8 @@
   .msg { color: var(--red); font-weight: 600; margin-top: 10px; white-space: pre-line; }
   .hint { color: #555; font-size: 14px; margin-top: 8px; text-align: right; }
   .hint.stale { color: #b00; font-weight: 600; }
+  .others { border: 1px solid #e0a800; background: #fff8e1; border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .others b { color: #8a5a00; }
   .info { display: flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
   .info div { padding: 6px 12px; font-size: 13px; border-right: 1px solid var(--line); }
   .info .k { background: var(--navy-soft); color: var(--navy); font-weight: 700; }
@@ -148,6 +150,7 @@
   </section>
 
   <section class="card hidden" id="result">
+    <div class="others hidden" id="others"></div>
     <div class="info" id="info"></div>
     <div class="remtools">
       <span class="st" id="remState"></span>
@@ -172,7 +175,7 @@
     <div class="page" id="vPage"></div>
   </div>
 </main>
-<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-03</footer>
+<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-04</footer>
 
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -740,6 +743,12 @@ async function render(recv) {
     (mf ? `<div class="k">MF</div><div>${mf.keep.length} B/L · ${f3(mf.mtq)} MTQ · ${f3(mf.gw)} KGM · ${f0(mf.pk)} PACKAGES</div>` : "") +
     (cn ? `<div class="k">CNTRS</div><div>${cn.cs.length} ตู้</div>` : "") +
     `<div class="k">ReceivedControlNumber</div><div>${recv || "ไม่มี (คง MMAN ตามเดิม)"}</div>`;
+  // other SHEDs in the same files: one Process splits one SHED, so say what is left and offer it
+  const left = Object.keys(SHEDS).filter(s => s !== shed).map(s => [s, Object.keys(readClis(s)).length]).filter(([, n]) => n);
+  $("others").innerHTML = left.length ? `<b>⚠ ไฟล์นี้มี SHED อื่นที่ต้องแยกด้วย:</b>` +
+    left.map(([s, n]) => `<button class="warn small" data-shed="${s}">แยก ${s} ${SHEDS[s].code.toUpperCase()} (${SHEDS[s].deliv}) · ${n} ตู้</button>`).join("") +
+    `<span class="hint">ดาวน์โหลดไฟล์ของ SHED นี้ก่อน แล้วกดปุ่ม</span>` : "";
+  $("others").classList.toggle("hidden", !left.length);
   renderTable();
   $("result").classList.remove("hidden");
   $("dlFiles").innerHTML = outs.map((d, i) => `<button class="ghost small" data-d="${i}">${esc(d.name)}</button>`).join("");
@@ -813,6 +822,7 @@ $("fill").onclick = async () => {
   for (const no of job.nos) { const d = job.clis[no] || {}; if (!(job.chosen[no] || d.remark)) job.chosen[no] = remarkRule(job.cfg.deliv, d.dg, d.reefer); }
   await build();
 };
+$("others").onclick = e => { const b = e.target.closest("button[data-shed]"); if (!b) return; $("shed").value = b.dataset.shed; update(); $("process").click(); };
 $("unfill").onclick = async () => { job.chosen = {}; await build(); };
 
 function save(bytes, name) {

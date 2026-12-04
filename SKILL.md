@@ -6,7 +6,7 @@ description: "SPLIT SHED" / ICD — cuts one SHED NO. out of a whole-vessel job 
 # SPLIT SHED (ICD)
 
 Two tools, same rules — change both together:
-- **Web** `index.html` (GitHub Pages https://rattanao.github.io/ICD/, repo https://github.com/Rattanao/ICD = this folder, logo `assets/hal-logo.png`). Runs in the browser; REMARK table with a select per container + button **เติม BY.. ตามกฎ**; GATE select (LKR only). Its .xls have the values in the system positions but no lines / colours.
+- **Web** `index.html` (one SHED per Process; after Process a yellow box lists the other SHEDs found in the files with a button to split each; GitHub Pages https://rattanao.github.io/ICD/, repo https://github.com/Rattanao/ICD = this folder, logo `assets/hal-logo.png`). Runs in the browser; REMARK table with a select per container + button **เติม BY.. ตามกฎ**; GATE select (LKR only). Its .xls have the values in the system positions but no lines / colours.
 - **Script** (Windows, needs Excel + `pip install xlrd pywin32 pymupdf`) — .xls/.pdf formatted exactly like the system:
 
 ```
