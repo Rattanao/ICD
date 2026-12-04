@@ -12,8 +12,8 @@ import xlrd
 SHEDS = {
     # shed: (file code, place of delivery, red note)
     '0332': ('lkb', 'THLKR', None),           # note from --gate
-    '0110': ('bmt', 'THBMT', 'LAEM CHABANG / BMT'),
-    '0302': ('sct', 'THSCT', 'LAEM CHABANG / SCT'),
+    '0110': ('bmt', 'THBMT', '/ BMT'),         # BMT / SCT: red "/ BMT" after LAEM CHABANG (PORT OF DISCHARGE)
+    '0302': ('sct', 'THSCT', '/ SCT'),
 }
 GATES = {'2': '(ESCO GATE 2)', '8': '(TIFFA GATE 8)'}   # MF: 'LKB ' + gate, CNTRS: gate under THLKR
 
@@ -330,12 +330,17 @@ def export(sh, xls_path, pdf_path, notes, before_pdf=None):
     sh.wb.SaveAs(os.path.abspath(xls_path), FileFormat=56)
     if before_pdf:
         before_pdf(sh)
-    for (r, c, text, size) in notes:
+    for (r, c, text, size, *red_from) in notes:
         cell = sh.d.Cells(r, c)
         cell.Value = text
-        cell.Font.Name = 'Angsana New'
-        cell.Font.Size = size
-        cell.Font.Color = 255           # red
+        if red_from:                    # only the tail red (LAEM CHABANG / BMT)
+            f = cell.GetCharacters(red_from[0], len(text) - red_from[0] + 1).Font
+        else:
+            f = cell.Font
+        if not red_from:                # the tail keeps the cell's font (Browallia), another font would push the line down
+            f.Name = 'Angsana New'
+        f.Size = size
+        f.Color = 255                   # red
     ps = sh.d.PageSetup
     ps.LeftMargin = ps.RightMargin = 14
     ps.TopMargin = ps.BottomMargin = 14
@@ -495,13 +500,22 @@ def split_mf(xl, path, shed, deliv, note, out_xls, out_pdf):
     sh.d.Cells(g + 2, 8).Value = t_pk
     sh.d.Cells(last_end + off, 1).Value = footer_text(old_footer, deliv, stamp_th)
     sh.d.Cells(last_end + off, 23).Value = pages
-    # note beside the vessel on every page (black in the .xls, red in the PDF)
+    # note on every page (black in the .xls, red in the PDF):
+    # LKB beside the vessel ("LKB (ESCO GATE 2) "), BMT / SCT after the port of discharge ("LAEM CHABANG / BMT")
+    pdf_notes = []
     for vr in vessel_rows:
-        c = sh.d.Cells(vr, 9)
-        c.Value = note + ' '
-        c.Font.Name = 'Angsana New'; c.Font.Size = 12
+        if note.startswith('/'):
+            c = sh.d.Cells(vr + 1, 9)
+            pod = str(c.Value or '').rstrip()
+            c.Value = pod + ' ' + note
+            pdf_notes.append((vr + 1, 9, pod + ' ' + note, 13, len(pod) + 2))
+        else:
+            c = sh.d.Cells(vr, 9)
+            c.Value = note + ' '
+            c.Font.Name = 'Angsana New'; c.Font.Size = 12
+            pdf_notes.append((vr, 9, note + ' ', 16))
     wb.Close(False)
-    export(sh, out_xls, out_pdf, [(vr, 9, note + ' ', 16 if len(note) <= 17 else 13) for vr in vessel_rows])   # longer notes smaller: col I-K end at NATIONALITY
+    export(sh, out_xls, out_pdf, pdf_notes)
     cn = []
     for b in keep:
         for r, _ in b['rows']:

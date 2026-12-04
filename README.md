@@ -7,8 +7,8 @@
 | SHED | ชื่อไฟล์ | PlaceDelivery | REMARK ตามกฎ | ตัวแดง |
 |---|---|---|---|---|
 | 0332 | `lkb` | THLKR | สินค้าทั่วไป BY TRAIN · DG (CLASS / UN) และ REEFER BY TRUCK | MF `LKB (ESCO GATE 2)` ทุกหน้า · CNTRS `(ESCO GATE 2)` ใต้ THLKR เหนือเส้น (เลือก GATE 2 / 8) |
-| 0110 | `bmt` | THBMT | BY BARGE | MF `LAEM CHABANG / BMT` |
-| 0302 | `sct` | THSCT | BY TRUCK | MF `LAEM CHABANG / SCT` |
+| 0110 | `bmt` | THBMT | BY BARGE | MF PORT OF DISCHARGE `LAEM CHABANG` ตามด้วย `/ BMT` สีแดง |
+| 0302 | `sct` | THSCT | BY TRUCK | MF PORT OF DISCHARGE `LAEM CHABANG` ตามด้วย `/ SCT` สีแดง |
 
 ## ไฟล์ที่ได้
 

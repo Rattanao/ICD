@@ -52,6 +52,7 @@
   .hint.stale { color: #b00; font-weight: 600; }
   .others { border: 1px solid #e0a800; background: #fff8e1; border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .others b { color: #8a5a00; }
+  .info.bottom { margin: 14px 0 0; }
   .info { display: flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
   .info div { padding: 6px 12px; font-size: 13px; border-right: 1px solid var(--line); }
   .info .k { background: var(--navy-soft); color: var(--navy); font-weight: 700; }
@@ -151,7 +152,6 @@
 
   <section class="card hidden" id="result">
     <div class="others hidden" id="others"></div>
-    <div class="info" id="info"></div>
     <div class="remtools">
       <span class="st" id="remState"></span>
       <button id="fill" class="warn small">เติม BY.. ตามกฎ</button>
@@ -168,6 +168,7 @@
       <span id="dlMsg" class="hint"></span>
     </div>
     <div class="preview" id="preview"></div>
+    <div class="info bottom" id="info"></div>
   </section>
   <div class="viewer hidden" id="viewer">
     <div class="bar"><span id="vTitle"></span>
@@ -180,8 +181,8 @@
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 // same rules as scripts/split_shed.py
-const SHEDS = { "0332": { code: "lkb", deliv: "THLKR" }, "0110": { code: "bmt", deliv: "THBMT", note: "LAEM CHABANG / BMT" },
-                "0302": { code: "sct", deliv: "THSCT", note: "LAEM CHABANG / SCT" } };
+const SHEDS = { "0332": { code: "lkb", deliv: "THLKR" }, "0110": { code: "bmt", deliv: "THBMT", note: "/ BMT" },
+                "0302": { code: "sct", deliv: "THSCT", note: "/ SCT" } };   // BMT / SCT: red "/ BMT" after LAEM CHABANG (PORT OF DISCHARGE)
 const GATES = { "2": "(ESCO GATE 2)", "8": "(TIFFA GATE 8)" };
 const REM775 = [262, 35], REM325 = [275, 21];                 // REMARK field (start, width)
 const BYS = ["BY TRAIN", "BY TRUCK", "BY BARGE"];
@@ -407,10 +408,13 @@ function mfXls(M, deliv, note, date) {
   const LIMIT = 605, S = M.S, B = sheetBuilder(S), FOOT = S.h(M.footers[0]);
   let pages = 0;
   const T = [`${f3(M.mtq)} MTQ`, `${f3(M.gw)} KGM`, `${f0(M.pk)} PACKAGES`];
+  // LKB: "LKB (ESCO GATE 2) " beside the vessel; BMT / SCT: "LAEM CHABANG / BMT" in the port of discharge
+  const putNote = (r, row) => { if (note.startsWith("/")) { if (S.cell(r, 0) === "PORT OF LOADING") row[8] = `${S.cell(r, 8)} ${note}`; }
+                                else if (S.cell(r, 0) === "VESSEL & VOYAGE") row[8] = note + " "; };
   const header = () => {
     B.page(); pages++;
     const [a, b] = pages === 1 ? [0, M.headers[0] + 4] : [M.headers[1] - 1, M.headers[1] + 4];
-    for (let r = a; r <= b; r++) B.copy(r, row => { if (S.cell(r, 0) === "VESSEL & VOYAGE") row[8] = note + " "; });
+    for (let r = a; r <= b; r++) B.copy(r, row => putNote(r, row));
   };
   const footer = () => {
     while (B.ph + 13.2 + FOOT <= LIMIT) B.blank();
@@ -433,7 +437,7 @@ function mfXls(M, deliv, note, date) {
   const last0 = Math.max(...M.footers.filter(f => f < M.grand)) + 1, last1 = Math.max(...M.footers);
   B.page(); pages++;
   for (let r = last0; r <= last1; r++) B.copy(r, row => {
-    if (S.cell(r, 0) === "VESSEL & VOYAGE") row[8] = note + " ";
+    putNote(r, row);
     if (r >= M.grand && r <= M.grand + 2) row[7] = T[r - M.grand];
     if (r === last1) { row[0] = footerText(M.foot, deliv, date); row[22] = pages; }
   });
@@ -478,7 +482,8 @@ async function mfPdf(M, deliv, note, date) {
     p = pen(doc.addPage([841, 595]), F); n++;
     let d = 0;
     if (n === 1) { p.rect(348.7, 18.0, 518.8, 46.3); p.t(433.7, 36.6, "CARGO MANIFEST", "ab", 13, { center: true }); } else d = -28.5;
-    p.t(339.0, 66.2 + d, note, "a", note.length > 17 ? 8.5 : 10, { color: RED });   // longer notes (LAEM CHABANG / BMT) smaller so they stop before NATIONALITY
+    if (note.startsWith("/")) p.t(339.0 + F.a.widthOfTextAtSize(pdfText(M.pod), 8) + 3, 81.9 + d, note, "t", 10, { color: RED });  // LAEM CHABANG / BMT
+    else p.t(339.0, 66.2 + d, note, "a", 10, { color: RED });                                                                   // LKB (ESCO GATE 2) beside the vessel
     for (const [x, y, s, f] of [[34.5, 66.2, "VESSEL & VOYAGE", "ab"], [123.2, 66.2, M.vessel, "a"], [440.8, 66.2, "NATIONALITY  OF SHIP", "ab"],
         [631.3, 67.8, "ARRIVAL DATE", "ab"], [727.9, 67.8, "01/01/1900", "a"], [34.5, 81.9, "PORT OF LOADING", "ab"], [123.2, 81.9, M.pol, "a"],
         [239.2, 81.9, "PORT OF DISCHARGE", "ab"], [339.0, 81.9, M.pod, "a"], [442.4, 81.9, "NEXT PORT OF CALL", "ab"], [631.3, 81.9, "NAME OF MASTER", "ab"]])
