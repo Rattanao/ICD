@@ -36,6 +36,10 @@
   .drop { border: 2px dashed #9aa8c3; border-radius: 8px; padding: 10px 12px; font-size: 13px; text-align: center; cursor: pointer; background: #fafbfd; transition: .15s; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
   .drop.over { background: var(--navy-soft); border-color: var(--navy); }
   .drop b { color: var(--navy); }
+  .fl { width: 100%; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 8px; text-align: left; align-items: center; }
+  .fl .tag { background: var(--navy); color: #fff; font-size: 11px; font-weight: 700; border-radius: 4px; padding: 1px 7px; white-space: nowrap; }
+  .fl .nm { font-family: Consolas, monospace; font-size: 12px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fl .hint { grid-column: 1 / -1; font-size: 12px; color: var(--muted); text-align: center; margin-top: 3px; }
   button { font: inherit; font-weight: 600; font-size: 14px; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--navy); color: #fff; }
   button:disabled { opacity: .4; cursor: not-allowed; }
   button.ghost { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
@@ -55,10 +59,12 @@
   .hint.stale { color: #b00; font-weight: 600; }
   .others { border: 1px solid #e0a800; background: #fff8e1; border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .others b { color: #8a5a00; }
-  .info.bottom { margin: 14px 0 0; }
-  .info { display: flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
-  .info div { padding: 6px 12px; font-size: 13px; border-right: 1px solid var(--line); }
-  .info .k { background: var(--navy-soft); color: var(--navy); font-weight: 700; }
+  .info { display: grid; grid-template-columns: max-content 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 14px 0 0; font-size: 13px; }
+  .info > div { padding: 5px 12px; border-top: 1px solid var(--line); min-width: 0; }
+  .info > div:nth-child(-n+2) { border-top: 0; }
+  .info .k { background: var(--navy-soft); color: var(--navy); font-weight: 700; white-space: nowrap; }
+  .info .fn { font-family: Consolas, monospace; font-size: 12px; color: #444; overflow-wrap: anywhere; }
+  .info .sep { grid-column: 1 / -1; padding: 0; border-top: 2px solid var(--navy-soft); }
   .tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
   table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
   th { background: var(--navy); color: #fff; padding: 9px 8px; white-space: nowrap; }
@@ -179,7 +185,7 @@
     <div class="page" id="vPage"></div>
   </div>
 </main>
-<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-04c</footer>
+<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-04d</footer>
 
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -746,11 +752,13 @@ function renderTable() {
 
 async function render(recv) {
   const { cfg, mf, cn, shed } = job;
-  $("info").innerHTML = files.map(f => `<div class="k">${LABEL[f.kind]}</div><div>${esc(f.name)}</div>`).join("") +
+  $("info").innerHTML =
     `<div class="k">SHED</div><div><b>${shed} → ${cfg.deliv}${shed === "0332" ? " " + GATES[$("gate").value] : ""}</b></div>` +
     (mf ? `<div class="k">MF</div><div>${mf.keep.length} B/L · ${f3(mf.mtq)} MTQ · ${f3(mf.gw)} KGM · ${f0(mf.pk)} PACKAGES</div>` : "") +
     (cn ? `<div class="k">CNTRS</div><div>${cn.cs.length} ตู้</div>` : "") +
-    `<div class="k">ReceivedControlNumber</div><div>${recv || "ไม่มี (คง MMAN ตามเดิม)"}</div>`;
+    `<div class="k">ReceivedControlNumber</div><div>${recv || "ไม่มี (คง MMAN ตามเดิม)"}</div>` +
+    `<div class="sep"></div>` +
+    files.map(f => `<div class="k">${LABEL[f.kind]}</div><div class="fn">${esc(f.name)}</div>`).join("");
   // other SHEDs in the same files: one Process splits one SHED, so say what is left and offer it
   const left = Object.keys(SHEDS).filter(s => s !== shed).map(s => [s, Object.keys(readClis(s)).length]).filter(([, n]) => n);
   $("others").innerHTML = left.length ? `<b>⚠ ไฟล์นี้มี SHED อื่นที่ต้องแยกด้วย:</b>` +
@@ -799,7 +807,7 @@ async function takeFiles(list) {
     files = files.filter(x => x.kind !== kind).concat({ name: f.name, kind, bytes });
   }
   const order = Object.keys(LABEL); files.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  $("dropText").innerHTML = files.length ? files.map(f => `${LABEL[f.kind]}: <b>${esc(f.name)}</b>`).join(" · ") + " (คลิกเพื่อเพิ่ม / เปลี่ยนไฟล์)"
+  $("dropText").innerHTML = files.length ? `<div class="fl">${files.map(f => `<span class="tag">${LABEL[f.kind]}</span><span class="nm" title="${esc(f.name)}">${esc(f.name)}</span>`).join("")}<span class="hint">คลิกเพื่อเพิ่ม / เปลี่ยนไฟล์</span></div>`
                                          : "ลากไฟล์มาวาง หรือ <b>คลิกเพื่อเลือกไฟล์</b>";
   $("msg").textContent = skipped.length ? `ไม่รู้จักไฟล์: ${skipped.join(", ")}` : "";
   dirty();
