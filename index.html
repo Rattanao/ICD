@@ -185,7 +185,7 @@
     <div class="page" id="vPage"></div>
   </div>
 </main>
-<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-04d</footer>
+<footer><a href="https://github.com/Rattanao/ICD">github.com/Rattanao/ICD</a> · เวอร์ชัน 2026-12-18</footer>
 
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -360,14 +360,17 @@ function readMf(bytes, shed) {
   const footers = [], headers = [], hdr = new Set();
   for (let r = 0; r < nr; r++) { if (A(r).startsWith("PortOfDischarge")) footers.push(r); if (A(r).startsWith("VESSEL & VOYAGE")) headers.push(r); }
   for (const h of headers) for (let r = h; r < nr; r++) { hdr.add(r); if (A(r).startsWith("3) NOTIFY PARTY")) break; }
-  let portTotal = -1, grand = -1;
-  for (let r = 0; r < nr; r++) { if (portTotal < 0 && cell(r, 1).startsWith("PORT TOTAL")) portTotal = r; if (cell(r, 1).startsWith("GRAND TOTAL")) grand = r; }
+  // one section per PORT OF LOADING, each ends with its own PORT TOTAL
+  const pts = []; let grand = -1;
+  for (let r = 0; r < nr; r++) { if (cell(r, 1).startsWith("PORT TOTAL")) pts.push(r); if (cell(r, 1).startsWith("GRAND TOTAL")) grand = r; }
+  const secOf = r => pts.findIndex(pt => r < pt);
+  const secHdr = pts.map((_, i) => headers.find(h => h > (i ? pts[i - 1] : -1)));
   const starts = [];
-  for (let r = headers[0]; r < portTotal; r++)
+  for (let r = headers[0]; r < pts.at(-1); r++)
     if (A(r) && !hdr.has(r) && !/^(S :|C :|N :|PortOfDischarge)/.test(A(r)) && A(r + 1).startsWith("S :")) starts.push(r);
   const NOTE = /^[1-4]\)\s*(SHED NO|.*\(\w\w\)$|CARGO MOVEMENT|TAX ID)/;
   const blocks = starts.map((st, i) => {
-    const end = i + 1 < starts.length ? starts[i + 1] : portTotal, rows = []; let sh = "";
+    const end = Math.min(i + 1 < starts.length ? starts[i + 1] : nr, pts[secOf(st)]), rows = []; let sh = "";
     for (let r = st; r < end; r++) {
       if (hdr.has(r) || A(r).startsWith("PortOfDischarge")) continue;
       const p = cell(r, 15), m = p.match(/1\)\s*SHED NO\.?\s*(\d+)/);
@@ -376,17 +379,24 @@ function readMf(bytes, shed) {
       let any = false; for (let c = 0; c <= rg.e.c; c++) if (c !== 15 || !clear) if (cell(r, c)) any = true;
       if (any) rows.push({ r, clear });
     }
-    return { bl: A(st), rows, shed: sh };
+    return { bl: A(st), rows, shed: sh, sec: secOf(st) };
   });
   const keep = blocks.filter(b => b.shed === shed);
-  let pk = 0, gw = 0, mtq = 0;
-  for (const b of keep) {
-    const r0 = b.rows[0].r, r1 = b.rows[1]?.r;
-    pk += num(cell(r0, 10).split(" ")[0]); gw += num(cell(r0, 16).split(" ")[0]); if (r1 != null) mtq += num(cell(r1, 16).split(" ")[0]);
-  }
+  const sum = bs => {
+    let pk = 0, gw = 0, mtq = 0;
+    for (const b of bs) {
+      const r0 = b.rows[0].r, r1 = b.rows[1]?.r;
+      pk += num(cell(r0, 10).split(" ")[0]); gw += num(cell(r0, 16).split(" ")[0]); if (r1 != null) mtq += num(cell(r1, 16).split(" ")[0]);
+    }
+    return { pk, gw: Math.round(gw * 1000) / 1000, mtq: Math.round(mtq * 1000) / 1000 };
+  };
+  const secs = [...new Set(keep.map(b => b.sec))].sort((a, b) => a - b).map(i => {
+    const k = keep.filter(b => b.sec === i);
+    return { hdr: secHdr[i], pt: pts[i], pol: cell(secHdr[i] + 1, 2), keep: k, ...sum(k) };
+  });
   const cntrs = keep.flatMap(b => b.rows.flatMap(({ r }) => cell(r, 5).match(/\b[A-Z]{4}\d{7}\b/g) || []));
-  return { S, footers, headers, portTotal, grand, keep, cntrs, pk, gw: Math.round(gw * 1000) / 1000, mtq: Math.round(mtq * 1000) / 1000,
-           vessel: cell(headers[0], 2), pol: cell(headers[0] + 1, 2), pod: cell(headers[0] + 1, 8),
+  return { S, footers, headers, secs, grand, keep, cntrs, ...sum(keep),
+           vessel: cell(headers[0], 2), pod: cell(headers[0] + 1, 8),
            podc: (A(footers[0]).match(/PortOfDischarge:\s*(\S+)/) || [])[1] || "THLCH", foot: A(footers[0]) };
 }
 const footerText = (old, deliv, date) => {
@@ -416,38 +426,43 @@ function sheetBuilder(S) {
 function mfXls(M, deliv, note, date) {
   const LIMIT = 605, S = M.S, B = sheetBuilder(S), FOOT = S.h(M.footers[0]);
   let pages = 0;
-  const T = [`${f3(M.mtq)} MTQ`, `${f3(M.gw)} KGM`, `${f0(M.pk)} PACKAGES`];
+  const T = t => [`${f3(t.mtq)} MTQ`, `${f3(t.gw)} KGM`, `${f0(t.pk)} PACKAGES`];
   // LKB: "LKB (ESCO GATE 2) " beside the vessel; BMT / SCT: "LAEM CHABANG / BMT" in the port of discharge
   const putNote = (r, row) => { if (note.startsWith("/")) { if (S.cell(r, 0) === "PORT OF LOADING") row[8] = `${S.cell(r, 8)} ${note}`; }
                                 else if (S.cell(r, 0) === "VESSEL & VOYAGE") row[8] = note + " "; };
-  const header = () => {
+  const header = sec => {     // title (first page) or blank row, then that section's VESSEL .. NOTIFY PARTY
     B.page(); pages++;
-    const [a, b] = pages === 1 ? [0, M.headers[0] + 4] : [M.headers[1] - 1, M.headers[1] + 4];
-    for (let r = a; r <= b; r++) B.copy(r, row => putNote(r, row));
+    const rs = pages === 1 ? [...Array(M.headers[0]).keys()] : [sec.hdr - 1];
+    for (let r = sec.hdr; r <= sec.hdr + 4; r++) rs.push(r);
+    for (const r of rs) B.copy(r, row => putNote(r, row));
   };
   const footer = () => {
     while (B.ph + 13.2 + FOOT <= LIMIT) B.blank();
     B.copy(M.footers[0], row => { row[0] = footerText(M.foot, deliv, date); row[22] = pages; });
   };
-  header(); let first = true;
-  for (const b of M.keep) {
-    const hb = b.rows.reduce((s, x) => s + S.h(x.r), 0);
-    if (!first && B.ph + hb + FOOT > LIMIT) { footer(); header(); }
-    for (const { r, clear } of b.rows) {
-      if (B.ph + S.h(r) + FOOT > LIMIT) { footer(); header(); }
-      B.copy(r, row => { if (clear) row[15] = null; });
+  for (const sec of M.secs) {
+    header(sec); let first = true;
+    for (const b of sec.keep) {
+      const hb = b.rows.reduce((s, x) => s + S.h(x.r), 0);
+      if (!first && B.ph + hb + FOOT > LIMIT) { footer(); header(sec); }
+      for (const { r, clear } of b.rows) {
+        if (B.ph + S.h(r) + FOOT > LIMIT) { footer(); header(sec); }
+        B.copy(r, row => { if (clear) row[15] = null; });
+      }
+      first = false;
     }
-    first = false;
+    const pt = sec.pt, t = T(sec);
+    if (B.ph + [pt - 1, pt, pt + 1, pt + 2].reduce((s, r) => s + S.h(r), 0) + FOOT > LIMIT) { footer(); header(sec); }
+    B.copy(pt - 1); [0, 1, 2].forEach(k => B.copy(pt + k, row => row[7] = t[k]));
+    footer();
   }
-  const pt = M.portTotal;
-  if (B.ph + [pt - 1, pt, pt + 1, pt + 2].reduce((s, r) => s + S.h(r), 0) + FOOT > LIMIT) { footer(); header(); }
-  B.copy(pt - 1); [0, 1, 2].forEach(k => B.copy(pt + k, row => row[7] = T[k]));
-  footer();
+  const g = T(M), lastPol = M.secs.at(-1).pol;
   const last0 = Math.max(...M.footers.filter(f => f < M.grand)) + 1, last1 = Math.max(...M.footers);
   B.page(); pages++;
   for (let r = last0; r <= last1; r++) B.copy(r, row => {
     putNote(r, row);
-    if (r >= M.grand && r <= M.grand + 2) row[7] = T[r - M.grand];
+    if (S.cell(r, 0) === "PORT OF LOADING") row[2] = lastPol;
+    if (r >= M.grand && r <= M.grand + 2) row[7] = g[r - M.grand];
     if (r === last1) { row[0] = footerText(M.foot, deliv, date); row[22] = pages; }
   });
   return B.sheet();
@@ -487,14 +502,14 @@ async function mfPdf(M, deliv, note, date) {
   const doc = await PDFLib.PDFDocument.create(), F = await stdFonts(doc), { cell } = M.S;
   const DASH = [1.5, .5, .5, .5], PITCH = 16.2, GAP = 18.4, BOTTOM = 552;
   let n = 0, p;
-  const newPage = () => {
+  const newPage = pol => {
     p = pen(doc.addPage([841, 595]), F); n++;
     let d = 0;
     if (n === 1) { p.rect(348.7, 18.0, 518.8, 46.3); p.t(433.7, 36.6, "CARGO MANIFEST", "ab", 13, { center: true }); } else d = -28.5;
     if (note.startsWith("/")) p.t(339.0 + F.a.widthOfTextAtSize(pdfText(M.pod), 8) + 3, 81.9 + d, note, "t", 10, { color: RED });  // LAEM CHABANG / BMT
     else p.t(339.0, 66.2 + d, note, "a", 10, { color: RED });                                                                   // LKB (ESCO GATE 2) beside the vessel
     for (const [x, y, s, f] of [[34.5, 66.2, "VESSEL & VOYAGE", "ab"], [123.2, 66.2, M.vessel, "a"], [440.8, 66.2, "NATIONALITY  OF SHIP", "ab"],
-        [631.3, 67.8, "ARRIVAL DATE", "ab"], [727.9, 67.8, "01/01/1900", "a"], [34.5, 81.9, "PORT OF LOADING", "ab"], [123.2, 81.9, M.pol, "a"],
+        [631.3, 67.8, "ARRIVAL DATE", "ab"], [727.9, 67.8, "01/01/1900", "a"], [34.5, 81.9, "PORT OF LOADING", "ab"], [123.2, 81.9, pol, "a"],
         [239.2, 81.9, "PORT OF DISCHARGE", "ab"], [339.0, 81.9, M.pod, "a"], [442.4, 81.9, "NEXT PORT OF CALL", "ab"], [631.3, 81.9, "NAME OF MASTER", "ab"]])
       p.t(x, y + d, s, f);
     const top = 89.7 + d, bot = 132.2 + d;
@@ -512,30 +527,32 @@ async function mfPdf(M, deliv, note, date) {
     p.t(747.2, 571.8, "Page", "a", 9); p.t(781.8, 571.8, String(n), "a", 9);
     return 145.2 + d;
   };
-  const total = (top, lab, grey) => {
+  const total = (top, lab, grey, M) => {
     p.rect(33.0, top, 821.2, top + 50.1, grey); p.line(33.0, top + 1.5, 815.2, top + 1.5, DASH);
     p.t(165.0, top + 11.8, lab, "ab", 8, { right: true });
     for (const [dy, k, v] of [[11.8, "TOTAL MEASUREMENT:", `${f3(M.mtq)} MTQ`], [26.1, "TOTAL GROSSWEIGHT:", `${f3(M.gw)} KGM`], [42.5, "TOTAL PACK:", `${f0(M.pk)} PACKAGES`]]) {
       p.t(276.0, top + dy, k, "a", 8, { right: true }); p.t(279.5, top + dy, v);
     }
   };
-  let y = newPage();
-  for (const b of M.keep) {
-    const rows = b.rows.map(({ r }) => [cell(r, 0), cell(r, 5) || cell(r, 6), cell(r, 10), cell(r, 16)]);
-    if (y + (rows.length - 1) * PITCH > BOTTOM && y > 150) y = newPage();
-    p.line(34.5, y - 10.2, 816.8, y - 10.2, DASH);
-    for (const r of rows) {
-      if (y > BOTTOM + 8) y = newPage();
-      [35.0, 219.2, 389.4].forEach((x, i) => { if (r[i]) p.t(x, y, r[i], "t"); });
-      if (r[3]) p.t(690.0, y, r[3], "t", 8, { right: true });
-      y += PITCH;
+  for (const sec of M.secs) {
+    let y = newPage(sec.pol);
+    for (const b of sec.keep) {
+      const rows = b.rows.map(({ r }) => [cell(r, 0), cell(r, 5) || cell(r, 6), cell(r, 10), cell(r, 16)]);
+      if (y + (rows.length - 1) * PITCH > BOTTOM && y > 150) y = newPage(sec.pol);
+      p.line(34.5, y - 10.2, 816.8, y - 10.2, DASH);
+      for (const r of rows) {
+        if (y > BOTTOM + 8) y = newPage(sec.pol);
+        [35.0, 219.2, 389.4].forEach((x, i) => { if (r[i]) p.t(x, y, r[i], "t"); });
+        if (r[3]) p.t(690.0, y, r[3], "t", 8, { right: true });
+        y += PITCH;
+      }
+      y += GAP - PITCH;
     }
-    y += GAP - PITCH;
+    let last = y - GAP;
+    if (last + 57.5 > BOTTOM + 8) { newPage(sec.pol); last = 116.7 - 7.4; }
+    total(last + 7.4, "PORT TOTAL:", .878, sec);
   }
-  let last = y - GAP;
-  if (last + 57.5 > BOTTOM + 8) { newPage(); last = 116.7 - 7.4; }
-  total(last + 7.4, "PORT TOTAL:", .878);
-  newPage(); total(105.8, "GRAND TOTAL:", .753);
+  newPage(M.secs.at(-1).pol); total(105.8, "GRAND TOTAL:", .753, M);
   return await doc.save();
 }
 

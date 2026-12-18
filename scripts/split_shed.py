@@ -388,17 +388,20 @@ def split_mf(xl, path, shed, deliv, note, out_xls, out_pdf):
         while r < nr and not A(r).startswith('3) NOTIFY PARTY'):
             hdr_rows.add(r); r += 1
         hdr_rows.add(r)
-    port_total = next(r for r in range(nr) if s(xs.cell_value(r, 1)).startswith('PORT TOTAL'))
+    # one section per PORT OF LOADING, each ends with its own PORT TOTAL
+    port_totals = [r for r in range(nr) if s(xs.cell_value(r, 1)).startswith('PORT TOTAL')]
     grand = next(r for r in range(nr) if s(xs.cell_value(r, 1)).startswith('GRAND TOTAL'))
+    sec_of = lambda r: next(i for i, pt in enumerate(port_totals) if r < pt)
+    sec_hdr = [min(h for h in headers if h > (port_totals[i - 1] if i else -1)) for i in range(len(port_totals))]
 
     # B/L blocks: start = col A filled and next col A starts with "S :"
-    starts = [r for r in range(headers[0], port_total)
+    starts = [r for r in range(headers[0], port_totals[-1])
               if A(r) and r not in hdr_rows and not A(r).startswith(('S :', 'C :', 'N :', 'PortOfDischarge'))
               and r + 1 < nr and A(r + 1).startswith('S :')]
     note_re = re.compile(r'^[1-4]\)\s*(SHED NO|.*\(\w\w\)$|CARGO MOVEMENT|TAX ID)')
     blocks = []
     for i, st in enumerate(starts):
-        end = starts[i + 1] if i + 1 < len(starts) else port_total
+        end = min(starts[i + 1] if i + 1 < len(starts) else nr, port_totals[sec_of(st)])
         rows, shed_no = [], None
         for r in range(st, end):
             if r in hdr_rows or r in footers or A(r).startswith('PortOfDischarge'):
@@ -411,22 +414,23 @@ def split_mf(xl, path, shed, deliv, note, out_xls, out_pdf):
             if not rowtext(r, skip=(15,) if clear_p else ()):
                 continue
             rows.append((r, clear_p))
-        blocks.append({'bl': A(st), 'rows': rows, 'shed': shed_no})
+        blocks.append({'bl': A(st), 'rows': rows, 'shed': shed_no, 'sec': sec_of(st)})
     keep = [b for b in blocks if b['shed'] == shed]
     if not keep:
         return None
 
-    # totals
-    meas = gw = pk = 0.0
-    for b in keep:
-        r0 = b['rows'][0][0]
-        gw += float(re.sub(r'[^\d.]', '', s(xs.cell_value(r0, 16)).split()[0]) or 0)
-        r1 = b['rows'][1][0]
-        meas += float(re.sub(r'[^\d.]', '', s(xs.cell_value(r1, 16)).split()[0] if s(xs.cell_value(r1, 16)) else '0') or 0)
-        pk += float(re.sub(r'[^\d.]', '', s(xs.cell_value(r0, 10)).split()[0]) or 0)
-    t_meas = '{:,.3f} MTQ'.format(meas)
-    t_gw = '{:,.3f} KGM'.format(gw)
-    t_pk = '{:,.0f} PACKAGES'.format(pk)
+    # totals (per PORT OF LOADING section and grand)
+    def totals(bs):
+        meas = gw = pk = 0.0
+        for b in bs:
+            r0 = b['rows'][0][0]
+            gw += float(re.sub(r'[^\d.]', '', s(xs.cell_value(r0, 16)).split()[0]) or 0)
+            r1 = b['rows'][1][0]
+            meas += float(re.sub(r'[^\d.]', '', s(xs.cell_value(r1, 16)).split()[0] if s(xs.cell_value(r1, 16)) else '0') or 0)
+            pk += float(re.sub(r'[^\d.]', '', s(xs.cell_value(r0, 10)).split()[0]) or 0)
+        return '{:,.3f} MTQ'.format(meas), '{:,.3f} KGM'.format(gw), '{:,.0f} PACKAGES'.format(pk)
+    t_meas, t_gw, t_pk = totals(keep)
+    secs = sorted({b['sec'] for b in keep})
 
     _, stamp_th = now_th()
     wb = xl.Workbooks.Open(os.path.abspath(path), ReadOnly=True)
@@ -437,19 +441,22 @@ def split_mf(xl, path, shed, deliv, note, out_xls, out_pdf):
             sep = shp; break
     sh = Sheet(xl, ws)
     old_footer = A(footers[0])
+    A_pol = lambda h: s(xs.cell_value(h + 1, 2))
     ft_row = footers[0] + 1
-    first_hdr = (1, headers[0] + 1 + 4)                     # title .. NOTIFY PARTY (1-based)
-    next_hdr = (headers[1], headers[1] + 5) if len(headers) > 1 else first_hdr  # blank + 5 header rows
     vessel_rows = []
     h_of = lambda r: ws.Rows(r + 1).RowHeight
     FOOT = ws.Rows(ft_row).RowHeight
     pages = 0
 
-    def page_header():
+    def page_header(sec):
         nonlocal pages
         sh.new_page(); pages += 1
-        a, b = first_hdr if pages == 1 else next_hdr
-        sh.copy_block(a, b)
+        h = sec_hdr[sec]                                    # 0-based VESSEL & VOYAGE row of that section
+        if pages == 1:
+            sh.copy_block(1, headers[0])                    # title + blank (1-based)
+        else:
+            sh.copy_block(h, h)                             # blank row above the header
+        sh.copy_block(h + 1, h + 5)                         # VESSEL .. NOTIFY PARTY, that section's POL
         vessel_rows.append(sh.row - 5)
 
     def page_footer():
@@ -459,33 +466,37 @@ def split_mf(xl, path, shed, deliv, note, out_xls, out_pdf):
         sh.d.Cells(r, 1).Value = footer_text(old_footer, deliv, stamp_th)
         sh.d.Cells(r, 23).Value = pages
 
-    page_header()
-    first_on_page = True
-    for b in keep:
-        hb = sum(h_of(r) for r, _ in b['rows'])
-        if not first_on_page and sh.page_h + hb + FOOT > MF_LIMIT:
-            page_footer(); page_header(); first_on_page = True
-        if not first_on_page:
-            sh.hline(sh.d.Rows(sh.row).Top + 1.2, sep)
-        for r, clear_p in b['rows']:
-            if sh.page_h + h_of(r) + FOOT > MF_LIMIT:      # block longer than a page
-                page_footer(); page_header()
-            dr = sh.copy(r + 1)
-            if clear_p:
-                sh.d.Cells(dr, 16).Value = None
-        first_on_page = False
-    # PORT TOTAL
-    pt_rows = [port_total - 1 + 1, port_total + 1, port_total + 2, port_total + 3]   # blank + 3 rows (1-based)
-    need = sum(ws.Rows(r).RowHeight for r in pt_rows)
-    if sh.page_h + need + FOOT > MF_LIMIT:
-        page_footer(); page_header()
-    y = sh.d.Rows(sh.row).Top + 1.2
-    sh.blank(ws.Rows(pt_rows[0]).RowHeight)
-    sh.hline(y, sep)
-    r = sh.copy(pt_rows[1]); sh.d.Cells(r, 8).Value = t_meas
-    r = sh.copy(pt_rows[2]); sh.d.Cells(r, 8).Value = t_gw
-    r = sh.copy(pt_rows[3]); sh.d.Cells(r, 8).Value = t_pk
-    page_footer()
+    for sec in secs:
+        sk = [b for b in keep if b['sec'] == sec]
+        page_header(sec)
+        first_on_page = True
+        for b in sk:
+            hb = sum(h_of(r) for r, _ in b['rows'])
+            if not first_on_page and sh.page_h + hb + FOOT > MF_LIMIT:
+                page_footer(); page_header(sec); first_on_page = True
+            if not first_on_page:
+                sh.hline(sh.d.Rows(sh.row).Top + 1.2, sep)
+            for r, clear_p in b['rows']:
+                if sh.page_h + h_of(r) + FOOT > MF_LIMIT:      # block longer than a page
+                    page_footer(); page_header(sec)
+                dr = sh.copy(r + 1)
+                if clear_p:
+                    sh.d.Cells(dr, 16).Value = None
+            first_on_page = False
+        # PORT TOTAL of this section
+        port_total = port_totals[sec]
+        p_meas, p_gw, p_pk = totals(sk)
+        pt_rows = [port_total - 1 + 1, port_total + 1, port_total + 2, port_total + 3]   # blank + 3 rows (1-based)
+        need = sum(ws.Rows(r).RowHeight for r in pt_rows)
+        if sh.page_h + need + FOOT > MF_LIMIT:
+            page_footer(); page_header(sec)
+        y = sh.d.Rows(sh.row).Top + 1.2
+        sh.blank(ws.Rows(pt_rows[0]).RowHeight)
+        sh.hline(y, sep)
+        r = sh.copy(pt_rows[1]); sh.d.Cells(r, 8).Value = p_meas
+        r = sh.copy(pt_rows[2]); sh.d.Cells(r, 8).Value = p_gw
+        r = sh.copy(pt_rows[3]); sh.d.Cells(r, 8).Value = p_pk
+        page_footer()
     # GRAND TOTAL page = the source's last page as it is
     last_start = max(f for f in footers if f < grand) + 2      # 1-based first row of that page
     last_end = max(footers) + 1
@@ -494,6 +505,7 @@ def split_mf(xl, path, shed, deliv, note, out_xls, out_pdf):
     sh.copy_block(last_start, last_end)
     off = top - last_start
     vessel_rows.append(headers[-1] + 1 + off)
+    sh.d.Cells(headers[-1] + 2 + off, 3).Value = A_pol(sec_hdr[secs[-1]])   # POL of the last kept section
     g = grand + 1 + off
     sh.d.Cells(g, 8).Value = t_meas
     sh.d.Cells(g + 1, 8).Value = t_gw
